@@ -10,6 +10,7 @@ import (
 	"github.com/hasanm95/quizpeak/internal/config"
 	"github.com/hasanm95/quizpeak/internal/database"
 	"github.com/hasanm95/quizpeak/internal/handler"
+	"github.com/hasanm95/quizpeak/internal/repository"
 	"github.com/hasanm95/quizpeak/internal/router"
 )
 
@@ -24,7 +25,7 @@ func main(){
 	}
 
 	// Init Database
-	_, err = database.New(ctx, cfg.DatabaseURL)
+	pool, err := database.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -34,6 +35,9 @@ func main(){
 
 	// Init handler
 	_ = handler.NewHandler(cfg.SecretKey)
+
+	// Init Repository
+	repository.NewRepository(pool)
 
 	http.ListenAndServe(":"+cfg.Port, r)
 }
