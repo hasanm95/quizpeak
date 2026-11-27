@@ -6,9 +6,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/jwtauth"
+	"github.com/hasanm95/quizpeak/internal/handler"
 )
 
-func New()*chi.Mux{
+
+func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
@@ -24,7 +27,7 @@ func New()*chi.Mux{
 		})
 
 		// Signup
-		// r.Post("/signup",)
+		r.Post("/signup", h.SignupHandler)
 	})
 
 	return r

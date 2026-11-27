@@ -1,9 +1,19 @@
 package repository
 
-import "github.com/jackc/pgx/v5/pgxpool"
+import (
+	"context"
+
+	"github.com/hasanm95/quizpeak/internal/model"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
 
 type Repository struct {
 	pool *pgxpool.Pool
+}
+
+type RepositoryInterface interface {
+	Create(ctx context.Context, user *model.User) error
+	GetUserByEmail(ctx context.Context, email string) (*model.User, error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {

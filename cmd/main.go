@@ -7,12 +7,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/go-chi/jwtauth"
 	"github.com/hasanm95/quizpeak/internal/config"
 	"github.com/hasanm95/quizpeak/internal/database"
 	"github.com/hasanm95/quizpeak/internal/handler"
 	"github.com/hasanm95/quizpeak/internal/repository"
 	"github.com/hasanm95/quizpeak/internal/router"
 )
+
+var tokenAuth *jwtauth.JWTAuth
 
 func main(){
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -30,14 +33,19 @@ func main(){
 		log.Fatal(err)
 	}
 
-	// Init router
-	r := router.New()
-
-	// Init handler
-	_ = handler.NewHandler(cfg.SecretKey)
+	// Init toke auth
+	tokenAuth = jwtauth.New("HS256", []byte(cfg.SecretKey), nil)
 
 	// Init Repository
-	repository.NewRepository(pool)
+	repo := repository.NewRepository(pool)
+
+
+	// Init handler
+	h := handler.NewHandler(repo, tokenAuth)
+
+	// Init router
+	r := router.NewRouter(h, tokenAuth)
+
 
 	http.ListenAndServe(":"+cfg.Port, r)
 }
