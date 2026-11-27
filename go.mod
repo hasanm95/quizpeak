@@ -1,3 +1,5 @@
 module github.com/hasanm95/quizpeak
 
 go 1.25.3
+
+require github.com/caarlos0/env v3.5.0+incompatible // indirect
