@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/go-chi/jwtauth"
@@ -17,11 +18,24 @@ var (
 )
 
 func (s *Service) Signup(ctx context.Context, email, password string) (*model.User, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	// Check existing user
+	existingUser, err := s.repo.GetUserByEmail(ctx, email)
+	if err != nil && !errors.Is(err, repository.ErrUserNotFound) {
+		return nil, err
+	}
+	if existingUser != nil {
+		return nil, ErrUserAlreadyExists
+	}
+
+	// Hash Password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
 
+	// Insert in db
 	user := &model.User{
 		Email:        email,
 		PasswordHash: string(hashedPassword),
@@ -38,6 +52,7 @@ func (s *Service) Signup(ctx context.Context, email, password string) (*model.Us
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
 	user, err := s.repo.GetUserByEmail(ctx, email)
 	if err != nil {
 		return "", ErrInvalidCredentials

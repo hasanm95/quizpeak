@@ -12,8 +12,16 @@ import (
 
 func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	var req model.AuthRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" || req.Password == "" {
-		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid email or password"})
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request payload"})
+		return
+	}
+
+	if validationErrs := h.validateStruct(req); validationErrs != nil {
+		respondJSON(w, http.StatusUnprocessableEntity, map[string]interface{}{
+			"error":  "validation failed",
+			"fields": validationErrs,
+		})
 		return
 	}
 
@@ -37,6 +45,14 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if validationErrs := h.validateStruct(req); validationErrs != nil {
+		respondJSON(w, http.StatusUnprocessableEntity, map[string]interface{}{
+			"error":  "validation failed",
+			"fields": validationErrs,
+		})
+		return
+	}
+	
 	token, err := h.service.Login(r.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
