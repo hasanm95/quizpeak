@@ -1,7 +1,12 @@
 package main
 
-import "log"
+import (
+	"context"
+	"os/signal"
+	"syscall"
+)
 
 func main(){
-	log.Print("init")
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 }
