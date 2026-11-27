@@ -8,10 +8,16 @@ services:
     volumes:
       - ./:/app
       - /app/tmp
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
       - DATABASE_URL=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
       - PORT=8080
       - SECRET_KEY=${SECRET_KEY}
+      - GOOSE_DRIVER=postgres
+      - GOOSE_DBSTRING=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      - GOOSE_MIGRATION_DIR=/app/migrations
     depends_on:
       db:
         condition: service_healthy
