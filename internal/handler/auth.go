@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -12,18 +11,10 @@ import (
 
 func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	var req model.AuthRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request payload"})
+	if !h.decodeAndValidate(w, r, &req) {
 		return
 	}
 
-	if validationErrs := h.validateStruct(req); validationErrs != nil {
-		respondJSON(w, http.StatusUnprocessableEntity, map[string]interface{}{
-			"error":  "validation failed",
-			"fields": validationErrs,
-		})
-		return
-	}
 
 	user, err := h.service.Signup(r.Context(), req.Email, req.Password)
 	if err != nil {
@@ -40,19 +31,10 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req model.AuthRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request payload"})
+	if !h.decodeAndValidate(w, r, &req) {
 		return
 	}
 
-	if validationErrs := h.validateStruct(req); validationErrs != nil {
-		respondJSON(w, http.StatusUnprocessableEntity, map[string]interface{}{
-			"error":  "validation failed",
-			"fields": validationErrs,
-		})
-		return
-	}
-	
 	token, err := h.service.Login(r.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
