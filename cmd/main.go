@@ -13,6 +13,7 @@ import (
 	"github.com/hasanm95/quizpeak/internal/handler"
 	"github.com/hasanm95/quizpeak/internal/repository"
 	"github.com/hasanm95/quizpeak/internal/router"
+	"github.com/hasanm95/quizpeak/internal/service"
 )
 
 var tokenAuth *jwtauth.JWTAuth
@@ -39,9 +40,11 @@ func main(){
 	// Init Repository
 	repo := repository.NewRepository(pool)
 
+	// Init Service
+	svc := service.NewService(repo, tokenAuth)
 
 	// Init handler
-	h := handler.NewHandler(repo, tokenAuth)
+	h := handler.NewHandler(svc)
 
 	// Init router
 	r := router.NewRouter(h, tokenAuth)

@@ -14,7 +14,7 @@ var (
 	ErrUserNotFound = errors.New("user not found")
 )
 
-func (r *Repository) Create(ctx context.Context, user *model.User) error {
+func (r *Repository) CreateUser(ctx context.Context, user *model.User) error {
 	query := `INSERT INTO users (email, password_hash) VALUES($1, $2) RETURNING id`
 
 	err := r.pool.QueryRow(ctx, query, user.Email, user.PasswordHash).Scan(&user.ID)

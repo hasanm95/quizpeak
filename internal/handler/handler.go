@@ -1,18 +1,24 @@
 package handler
 
 import (
-	"github.com/go-chi/jwtauth"
-	"github.com/hasanm95/quizpeak/internal/repository"
+	"encoding/json"
+	"net/http"
+
+	"github.com/hasanm95/quizpeak/internal/service"
 )
 
 type Handler struct {
-	tokenAuth *jwtauth.JWTAuth
-	repo *repository.Repository
+	service service.ServiceInterface
 }
 
-func NewHandler(repo *repository.Repository, tokenAuth *jwtauth.JWTAuth) *Handler {
+func NewHandler(s service.ServiceInterface) *Handler {
 	return &Handler{
-		tokenAuth: tokenAuth,
-		repo: repo,
+		service: s,
 	}
+}
+
+func respondJSON(w http.ResponseWriter, status int, payload interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(payload)
 }
