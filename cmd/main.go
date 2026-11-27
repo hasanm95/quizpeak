@@ -7,6 +7,7 @@ import (
 	"syscall"
 
 	"github.com/hasanm95/quizpeak/internal/config"
+	"github.com/hasanm95/quizpeak/internal/database"
 )
 
 func main(){
@@ -14,6 +15,11 @@ func main(){
 	defer stop()
 
 	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	pool, err := database.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal(err)
 	}
