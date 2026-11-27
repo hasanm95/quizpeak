@@ -9,6 +9,7 @@ import (
 type Config struct {
 	DatabaseURL string `env:"DATABASE_URL,required"`
 	Port string `env:"PORT,required"`
+	SecretKey string `env:"SECRET_KEY,required"`
 }
 
 func Load()(*Config, error){
