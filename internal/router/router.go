@@ -26,8 +26,9 @@ func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 			w.Write([]byte("OK"))
 		})
 
-		// Signup
+		// Auth
 		r.Post("/signup", h.SignupHandler)
+		r.Post("/login", h.LoginHandler)
 	})
 
 	return r
