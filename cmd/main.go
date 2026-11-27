@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
 	"os/signal"
 	"syscall"
 
 	"github.com/hasanm95/quizpeak/internal/config"
 	"github.com/hasanm95/quizpeak/internal/database"
+	"github.com/hasanm95/quizpeak/internal/router"
 )
 
 func main(){
@@ -19,8 +21,12 @@ func main(){
 		log.Fatal(err)
 	}
 
-	pool, err := database.New(ctx, cfg.DatabaseURL)
+	_, err = database.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	r := router.New()
+
+	http.ListenAndServe(":"+cfg.Port, r)
 }
