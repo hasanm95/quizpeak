@@ -153,7 +153,8 @@ All endpoints except login need a valid token. The user id and role come from th
 | Method | Path | Notes |
 |--------|------|-------|
 | POST | `/courses` | Creates a course |
-| POST | `/courses/:id/lessons` | Adds a lesson (module is optional or simple) |
+| POST | `/courses/:id/modules` | Adds a modules |
+| POST | `/modules/:id/lessons` | Adds a lesson |
 | POST | `/exams` | Creates an exam with a time limit and `opens_at` |
 | POST | `/exams/:id/questions` | Adds a question with its options |
 | PATCH | `/exams/:id` | Publish or unpublish |
