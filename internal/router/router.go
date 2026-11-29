@@ -52,6 +52,7 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 		r.Group(func(r chi.Router) {
 			r.Use(custommiddleware.RequireRoles(("teacher")))
 			r.Post("/courses", h.Course.CreateCourse)
+			r.Post("/courses/{id}/modules", h.Course.CreateModule)
 		})
 	})
 

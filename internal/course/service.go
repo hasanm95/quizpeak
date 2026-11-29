@@ -11,6 +11,7 @@ type CourseService struct {
 
 type CourseServiceInterface interface {
 	CreateCourse(ctx context.Context, title string) (*Course, error)
+	CreateModule(ctx context.Context, courseId int, title string, sort_order int) (*Module, error)
 }
 
 func NewCourseService(repo CourseRepositoryInterface) *CourseService {
@@ -29,4 +30,18 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course
 	err := s.repo.CreateCourse(ctx, course)
 
 	return course, err
+}
+
+func (s *CourseService) CreateModule(ctx context.Context, courseId int, title string, sort_order int) (*Module, error) {
+	title = strings.TrimSpace(title)
+
+	module := &Module{
+		Title: title,
+		CourseID: courseId,
+		SortOrder: sort_order,
+	}
+
+	err := s.repo.CreateModule(ctx, module)
+
+	return module, err
 }
