@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/go-chi/jwtauth"
+	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/quizpeak/internal/model"
 	"github.com/hasanm95/quizpeak/internal/repository"
 )

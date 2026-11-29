@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/go-chi/jwtauth"
+	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/quizpeak/internal/config"
 	"github.com/hasanm95/quizpeak/internal/database"
 	"github.com/hasanm95/quizpeak/internal/handler"
