@@ -12,7 +12,8 @@ import (
 )
 
 
-func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
+
+func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
@@ -28,8 +29,8 @@ func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 		})
 
 		// Auth
-		r.Post("/signup", h.Signup)
-		r.Post("/login", h.Login)
+		r.Post("/signup", h.Auth.Signup)
+		r.Post("/login", h.Auth.Login)
 	})
 
 	// Authenticated Routes
@@ -50,7 +51,7 @@ func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 		// Teacher Routes
 		r.Group(func(r chi.Router) {
 			r.Use(custommiddleware.RequireRoles(("teacher")))
-			r.Post("/courses", h.CreateCourse)
+			r.Post("/courses", h.Course.CreateCourse)
 		})
 	})
 

@@ -1,4 +1,4 @@
-package model
+package course
 
 type Course struct {
 	ID int `json:"id"`
@@ -8,4 +8,3 @@ type Course struct {
 type CreateCourseRequest struct {
 	Title string `json:"title" validate:"required"`
 }
-

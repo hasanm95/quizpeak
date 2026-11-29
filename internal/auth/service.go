@@ -1,4 +1,4 @@
-package service
+package auth
 
 import (
 	"context"
@@ -7,22 +7,37 @@ import (
 	"time"
 
 	"github.com/go-chi/jwtauth/v5"
-	"github.com/hasanm95/quizpeak/internal/model"
-	"github.com/hasanm95/quizpeak/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
+
+type AuthService struct {
+	repo      AuthRepositoryInterface
+	tokenAuth *jwtauth.JWTAuth
+}
+
+type AuthServiceInterface interface {
+	Signup(ctx context.Context, email, password string) (*User, error)
+	Login(ctx context.Context, email, password string) (string, error)
+}
+
+func NewAuthService(repo AuthRepositoryInterface, tokenAuth *jwtauth.JWTAuth) *AuthService {
+	return &AuthService{
+		repo:      repo,
+		tokenAuth: tokenAuth,
+	}
+}
 
 var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrUserAlreadyExists  = errors.New("user already exists")
 )
 
-func (s *Service) Signup(ctx context.Context, email, password string) (*model.User, error) {
+func (s *AuthService) Signup(ctx context.Context, email, password string) (*User, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 
 	// Check existing user
 	existingUser, err := s.repo.GetUserByEmail(ctx, email)
-	if err != nil && !errors.Is(err, repository.ErrUserNotFound) {
+	if err != nil && !errors.Is(err, ErrUserNotFound) {
 		return nil, err
 	}
 	if existingUser != nil {
@@ -36,13 +51,13 @@ func (s *Service) Signup(ctx context.Context, email, password string) (*model.Us
 	}
 
 	// Insert in db
-	user := &model.User{
+	user := &User{
 		Email:        email,
 		PasswordHash: string(hashedPassword),
 	}
 
 	if err := s.repo.CreateUser(ctx, user); err != nil {
-		if errors.Is(err, repository.ErrUserExists) {
+		if errors.Is(err, ErrUserExists) {
 			return nil, ErrUserAlreadyExists
 		}
 		return nil, err
@@ -51,7 +66,7 @@ func (s *Service) Signup(ctx context.Context, email, password string) (*model.Us
 	return user, nil
 }
 
-func (s *Service) Login(ctx context.Context, email, password string) (string, error) {
+func (s *AuthService) Login(ctx context.Context, email, password string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	user, err := s.repo.GetUserByEmail(ctx, email)
 	if err != nil {

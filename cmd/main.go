@@ -8,15 +8,17 @@ import (
 	"syscall"
 
 	"github.com/go-chi/jwtauth/v5"
+	"github.com/hasanm95/quizpeak/internal/auth"
 	"github.com/hasanm95/quizpeak/internal/config"
+	"github.com/hasanm95/quizpeak/internal/course"
 	"github.com/hasanm95/quizpeak/internal/database"
 	"github.com/hasanm95/quizpeak/internal/handler"
-	"github.com/hasanm95/quizpeak/internal/repository"
 	"github.com/hasanm95/quizpeak/internal/router"
-	"github.com/hasanm95/quizpeak/internal/service"
 )
 
 var tokenAuth *jwtauth.JWTAuth
+
+
 
 func main(){
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -37,18 +39,23 @@ func main(){
 	// Init toke auth
 	tokenAuth = jwtauth.New("HS256", []byte(cfg.SecretKey), nil)
 
-	// Init Repository
-	repo := repository.NewRepository(pool)
+	// Auth
+	authRepo := auth.NewAuthRepository(pool)
+	authSvc := auth.NewAuthService(authRepo, tokenAuth)
+	authHandler := auth.NewAuthHandler(authSvc)
 
-	// Init Service
-	svc := service.NewService(repo, tokenAuth)
+	// Course
+	courseRepo := course.NewCourseRepository(pool)
+	courseSvc := course.NewCourseService(courseRepo)
+	courseHandler := course.NewCourseHandler(courseSvc)
 
-	// Init handler
-	h := handler.NewHandler(svc)
 
-	// Init router
+	h := &handler.Handlers{
+		Auth: authHandler,
+		Course: courseHandler,
+	}
+
 	r := router.NewRouter(h, tokenAuth)
-
 
 	http.ListenAndServe(":"+cfg.Port, r)
 }
