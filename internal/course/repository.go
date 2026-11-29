@@ -16,6 +16,7 @@ type CourseRepositoryInterface interface {
 	CreateCourse(ctx context.Context, course *Course) error
 	CreateModule(ctx context.Context, module *Module) error
 	CreateLesson(ctx context.Context, lesson *Lesson) error
+	GetCourseByID(ctx context.Context, id int) (*Course, error)
 	GetModuleByID(ctx context.Context, id int) (*Module, error)
 }
 
@@ -26,6 +27,7 @@ func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
 }
 
 var (
+	ErrCourseNotFound = errors.New("course not found")
 	ErrModuleNotFound = errors.New("module not found")
 )
 
@@ -48,6 +50,24 @@ func (r *CourseRepository) CreateLesson(ctx context.Context, lesson *Lesson) err
 	err := r.pool.QueryRow(ctx, query, lesson.Title, lesson.Length, lesson.VideoURL, lesson.Content, lesson.ModuleID, lesson.SortOrder).Scan(&lesson.ID)
 
 	return  err
+}
+
+func (r *CourseRepository) GetCourseByID(ctx context.Context, id int) (*Course, error) {
+	query := `SELECT id, title FROM modules WHERE id = $1`
+
+	var course Course
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&course.ID,
+		&course.Title,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrCourseNotFound
+		}
+	}
+
+	return &course, err
 }
 
 func (r *CourseRepository) GetModuleByID(ctx context.Context, id int) (*Module, error) {

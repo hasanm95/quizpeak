@@ -48,8 +48,11 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	module, err := h.svc.CreateModule(r.Context(), courseId, req.Title, req.SortOrder)
-
 	if err != nil {
+		if errors.Is(err, ErrCourseNotFound){
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		httpx.Error(w, http.StatusInternalServerError, "failed to create module")
 		return
 	}

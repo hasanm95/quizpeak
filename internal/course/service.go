@@ -34,6 +34,12 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course
 }
 
 func (s *CourseService) CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error) {
+	// Check if module exist
+	_, err := s.repo.GetCourseByID(ctx, course_id)
+	if err != nil {
+		return nil, err
+	}
+
 	title = strings.TrimSpace(title)
 
 	module := &Module{
@@ -42,7 +48,7 @@ func (s *CourseService) CreateModule(ctx context.Context, course_id int, title s
 		SortOrder: sort_order,
 	}
 
-	err := s.repo.CreateModule(ctx, module)
+	err = s.repo.CreateModule(ctx, module)
 
 	return module, err
 }
