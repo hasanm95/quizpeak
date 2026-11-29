@@ -65,6 +65,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (string, er
 	claims := map[string]interface{}{
 		"user_id": user.ID,
 		"email":   user.Email,
+		"role": user.Role,
 	}
 	jwtauth.SetExpiry(claims, time.Now().Add(24*time.Hour))
 	jwtauth.SetIssuedNow(claims)

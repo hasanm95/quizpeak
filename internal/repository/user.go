@@ -31,13 +31,14 @@ func (r *Repository) CreateUser(ctx context.Context, user *model.User) error {
 }
 
 func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*model.User, error) {
-	query := `SELECT id, email, password_hash FROM users WHERE email = $1`
+	query := `SELECT id, email, password_hash, role FROM users WHERE email = $1`
 
 	var user model.User
 	err := r.pool.QueryRow(ctx, query, email).Scan(
 		&user.ID,
 		&user.Email,
 		&user.PasswordHash,
+		&user.Role,
 	)
 
 	if err != nil {

@@ -4,6 +4,7 @@ type User struct {
 	ID           int       `json:"id"`
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"-"`
+	Role string `json:"role"`
 }
 
 type AuthRequest struct {
