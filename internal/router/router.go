@@ -50,11 +50,7 @@ func NewRouter(h *handler.Handler, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 		// Teacher Routes
 		r.Group(func(r chi.Router) {
 			r.Use(custommiddleware.RequireRoles(("teacher")))
-			r.Post("/courses", func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(201)
-				w.Write([]byte("Create course"))
-			})
+			r.Post("/courses", h.CreateCourse)
 		})
 	})
 

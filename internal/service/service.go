@@ -16,6 +16,7 @@ type Service struct {
 type ServiceInterface interface {
 	Signup(ctx context.Context, email, password string) (*model.User, error)
 	Login(ctx context.Context, email, password string) (string, error)
+	CreateCourse(ctx context.Context, title string) (*model.Course, error)
 }
 
 func NewService(repo repository.RepositoryInterface, tokenAuth *jwtauth.JWTAuth) *Service {

@@ -14,6 +14,7 @@ type Repository struct {
 type RepositoryInterface interface {
 	CreateUser(ctx context.Context, user *model.User) error
 	GetUserByEmail(ctx context.Context, email string) (*model.User, error)
+	CreateCourse(ctx context.Context, course *model.Course) error
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
