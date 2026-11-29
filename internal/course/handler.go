@@ -1,6 +1,7 @@
 package course
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -46,8 +47,6 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
-
 	module, err := h.svc.CreateModule(r.Context(), courseId, req.Title, req.SortOrder)
 
 	if err != nil {
@@ -56,4 +55,32 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, http.StatusCreated, module)
+}
+
+func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
+	var req CreateLessonRequest
+
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	idStr := chi.URLParam(r, "id")
+	moduleId, err := strconv.Atoi(idStr)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid module id")
+		return
+	}
+
+	lesson, err := h.svc.CreateLesson(r.Context(), req.Title, req.Length, req.VideoURL, req.Content, moduleId, req.SortOrder)
+
+	if err != nil {
+		if errors.Is(err, ErrModuleNotFound){
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "failed to create lesson")
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, lesson)
 }

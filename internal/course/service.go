@@ -11,7 +11,8 @@ type CourseService struct {
 
 type CourseServiceInterface interface {
 	CreateCourse(ctx context.Context, title string) (*Course, error)
-	CreateModule(ctx context.Context, courseId int, title string, sort_order int) (*Module, error)
+	CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error)
+	CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int)(*Lesson, error)
 }
 
 func NewCourseService(repo CourseRepositoryInterface) *CourseService {
@@ -32,16 +33,40 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course
 	return course, err
 }
 
-func (s *CourseService) CreateModule(ctx context.Context, courseId int, title string, sort_order int) (*Module, error) {
+func (s *CourseService) CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error) {
 	title = strings.TrimSpace(title)
 
 	module := &Module{
 		Title: title,
-		CourseID: courseId,
+		CourseID: course_id,
 		SortOrder: sort_order,
 	}
 
 	err := s.repo.CreateModule(ctx, module)
 
 	return module, err
+}
+
+func (s *CourseService) CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int) (*Lesson, error) {
+	// Check if module exist
+	_, err := s.repo.GetModuleByID(ctx, module_Id)
+	if err != nil {
+		return nil, err
+	}
+	
+	title = strings.TrimSpace(title)
+	content = strings.TrimSpace(content)
+
+	lesson := &Lesson{
+		Title: title,
+		Length: length,
+		VideoURL: video_url,
+		Content: content,
+		ModuleID: module_Id,
+		SortOrder: sort_order,
+	}
+
+	err = s.repo.CreateLesson(ctx, lesson)
+
+	return lesson, err
 }
