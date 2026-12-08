@@ -34,7 +34,6 @@ var (
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
 	query := `INSERT INTO courses (title) VALUES($1) RETURNING id`;
 	err := r.pool.QueryRow(ctx, query, course.Title).Scan(&course.ID)
-
 	return err
 }
 
@@ -53,14 +52,13 @@ func (r *CourseRepository) CreateLesson(ctx context.Context, lesson *Lesson) err
 }
 
 func (r *CourseRepository) GetCourseByID(ctx context.Context, id int) (*Course, error) {
-	query := `SELECT id, title FROM modules WHERE id = $1`
+	query := `SELECT id, title FROM courses WHERE id = $1`
 
 	var course Course
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&course.ID,
 		&course.Title,
 	)
-
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrCourseNotFound
