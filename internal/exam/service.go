@@ -1,13 +1,57 @@
 package exam
 
+import (
+	"context"
+	"strings"
+	"time"
+)
+
 type ExamService struct {
 	repo ExamRepositoryInterface
 }
 
-type ExamServiceInterface interface {}
+type ExamServiceInterface interface {
+	CreateExam(
+		ctx context.Context, 
+		title string, 
+		description string, 
+		time_limit_seconds int, 
+		opens_at time.Time, 
+		is_published bool, 
+		created_by int64, 
+		course_id int64,
+		) (*Exam, error)
+}
 
 func NewExamService(repo ExamRepositoryInterface) *ExamService {
 	return &ExamService{
 		repo: repo,
 	}
+}
+
+func (s *ExamService) CreateExam(
+	ctx context.Context, 
+	title string, 
+	description string, 
+	time_limit_seconds int, 
+	opens_at time.Time, 
+	is_published bool, 
+	created_by int64,  
+	course_id int64,
+	) (*Exam, error) {
+	title = strings.TrimSpace(title)
+	description = strings.TrimSpace(description)
+
+	exam := &Exam{
+		Title: title,
+		Description: description,
+		TimeLimitSeconds: time_limit_seconds,
+		OpensAt: opens_at,
+		CreatedBy: created_by,
+		CourseID: course_id,
+	}
+
+	err := s.repo.CreateExam(ctx, exam)
+
+	return exam, err
 }

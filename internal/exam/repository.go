@@ -1,17 +1,34 @@
 package exam
 
-import "github.com/jackc/pgx/v5/pgxpool"
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
 
 type ExamRepository struct {
 	pool *pgxpool.Pool
 }
 
 type ExamRepositoryInterface interface {
-	
+	CreateExam(ctx context.Context, exam *Exam) error
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
 	return &ExamRepository{
 		pool: pool,
 	}
+}
+
+var (
+	ErrCourseNotFound = errors.New("course not found")
+)
+
+func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
+	query := `INSERT INTO exams(title, description, time_limit_seconds, opens_at, is_published, created_by, created_at, course_id) VALUES($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`
+	
+	err := r.pool.QueryRow(ctx, query, exam.Title, exam.Description, exam.TimeLimitSeconds, exam.OpensAt, exam.IsPublished, exam.CreatedBy, time.Now(), exam.CourseID).Scan(&exam.ID, &exam.CreatedAt)
+	return err
 }

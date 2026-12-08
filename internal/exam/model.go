@@ -1,0 +1,25 @@
+package exam
+
+import "time"
+
+type Exam struct {
+	ID               int64     `json:"id"`
+	Title            string    `json:"title"`
+	Description      string    `json:"description"`
+	TimeLimitSeconds int       `json:"time_limit_seconds"`
+	OpensAt          time.Time `json:"opens_at"`
+	IsPublished      bool      `json:"is_published"`
+	CreatedBy        int64     `json:"created_by"`
+	CreatedAt        time.Time `json:"created_at"`
+	CourseID         int64     `json:"course_id"`
+}
+
+
+type CreateExamRequest struct {
+	Title            string    `json:"title" validate:"required,min=3,max=255"`
+	Description      string    `json:"description" validate:"max=2000"`
+	TimeLimitSeconds int       `json:"time_limit_seconds" validate:"required,gte=0,lte=28800"`
+	OpensAt          time.Time `json:"opens_at" validate:"required"`
+	IsPublished      bool      `json:"is_published"`
+	CourseID         int64     `json:"course_id" validate:"required"`
+}
