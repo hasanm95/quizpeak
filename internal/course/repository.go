@@ -32,7 +32,7 @@ var (
 )
 
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
-	query := `INSERT INTO courses (title) VALUES($1) RETURNING id`;
+	query := `INSERT INTO courses (title) VALUES($1) RETURNING id`
 	err := r.pool.QueryRow(ctx, query, course.Title).Scan(&course.ID)
 	return err
 }
@@ -48,7 +48,7 @@ func (r *CourseRepository) CreateLesson(ctx context.Context, lesson *Lesson) err
 	query := `INSERT INTO lessons (title, length, video_url, content, module_id, sort_order) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`
 	err := r.pool.QueryRow(ctx, query, lesson.Title, lesson.Length, lesson.VideoURL, lesson.Content, lesson.ModuleID, lesson.SortOrder).Scan(&lesson.ID)
 
-	return  err
+	return err
 }
 
 func (r *CourseRepository) GetCourseByID(ctx context.Context, id int) (*Course, error) {

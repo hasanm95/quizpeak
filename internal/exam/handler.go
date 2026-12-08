@@ -20,7 +20,7 @@ func NewExamHandler(svc ExamServiceInterface) *ExamHandler {
 	}
 }
 
-func (h *ExamHandler) CreateExam(w http.ResponseWriter, r *http.Request){
+func (h *ExamHandler) CreateExam(w http.ResponseWriter, r *http.Request) {
 	var req CreateExamRequest
 
 	if !httpx.DecodeAndValidate(w, r, &req) {
@@ -39,17 +39,17 @@ func (h *ExamHandler) CreateExam(w http.ResponseWriter, r *http.Request){
 		userID = int64(idFloat)
 	}
 
-	exam, err := h.svc.CreateExam(r.Context(), 
-		req.Title, 
-		req.Description, 
-		req.TimeLimitSeconds, 
-		req.OpensAt, 
-		req.IsPublished, 
-		userID, 
+	exam, err := h.svc.CreateExam(r.Context(),
+		req.Title,
+		req.Description,
+		req.TimeLimitSeconds,
+		req.OpensAt,
+		req.IsPublished,
+		userID,
 		req.CourseID,
 	)
 	if err != nil {
-		if errors.Is(err, ErrCourseNotFound){
+		if errors.Is(err, ErrCourseNotFound) {
 			httpx.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -122,7 +122,6 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "invalid course id")
 		return
 	}
-
 
 	var req CreateOptionRequest
 	if !httpx.DecodeAndValidate(w, r, &req) {

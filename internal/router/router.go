@@ -11,9 +11,7 @@ import (
 	custommiddleware "github.com/hasanm95/quizpeak/internal/middleware"
 )
 
-
-
-func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
+func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)

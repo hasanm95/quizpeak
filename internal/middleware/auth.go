@@ -6,7 +6,7 @@ import (
 	"github.com/go-chi/jwtauth/v5"
 )
 
-func RequireRoles(allowedRoles ...string) func (http.Handler) http.Handler {
+func RequireRoles(allowedRoles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, claims, err := jwtauth.FromContext(r.Context())
@@ -16,7 +16,7 @@ func RequireRoles(allowedRoles ...string) func (http.Handler) http.Handler {
 			}
 
 			userRole, ok := claims["role"].(string)
-			
+
 			if !ok {
 				http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 				return
@@ -25,7 +25,7 @@ func RequireRoles(allowedRoles ...string) func (http.Handler) http.Handler {
 			for _, role := range allowedRoles {
 				if userRole == role {
 					next.ServeHTTP(w, r)
-					return 
+					return
 				}
 			}
 

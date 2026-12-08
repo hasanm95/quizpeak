@@ -29,16 +29,16 @@ func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
 }
 
 var (
-	ErrCourseNotFound = errors.New("course not found")
-	ErrExamNotFound = errors.New("exam not found")
+	ErrCourseNotFound   = errors.New("course not found")
+	ErrExamNotFound     = errors.New("exam not found")
 	ErrQuestionNotFound = errors.New("question not found")
 )
 
 func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
 	query := `INSERT INTO exams(title, description, time_limit_seconds, opens_at, is_published, created_by, created_at, course_id) VALUES($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`
-	
+
 	err := r.pool.QueryRow(ctx, query, exam.Title, exam.Description, exam.TimeLimitSeconds, exam.OpensAt, exam.IsPublished, exam.CreatedBy, time.Now(), exam.CourseID).Scan(&exam.ID, &exam.CreatedAt)
-	
+
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return ErrCourseNotFound
@@ -62,7 +62,7 @@ func (r *ExamRepository) UpdateExamPublishStatus(ctx context.Context, exam_id in
 	query := `UPDATE exams SET is_published = $1 WHERE id = $2 RETURNING id, title, description, time_limit_seconds, opens_at, is_published, created_by, created_at, course_id`
 
 	var e Exam
-	err := r.pool.QueryRow(ctx, query, is_published, exam_id).Scan(		
+	err := r.pool.QueryRow(ctx, query, is_published, exam_id).Scan(
 		&e.ID,
 		&e.Title,
 		&e.Description,

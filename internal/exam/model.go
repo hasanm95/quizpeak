@@ -14,7 +14,6 @@ type Exam struct {
 	CourseID         int64     `json:"course_id"`
 }
 
-
 type CreateExamRequest struct {
 	Title            string    `json:"title" validate:"required,min=3,max=255"`
 	Description      string    `json:"description" validate:"max=2000"`
@@ -25,17 +24,17 @@ type CreateExamRequest struct {
 }
 
 type Question struct {
-	ID               int64     `json:"id"`
-	ExamID           int64     `json:"exam_id"`
-	Title            string    `json:"title"`
-	Points int64       `json:"points"`
-	SortOrder int       `json:"sort_order"`
+	ID        int64  `json:"id"`
+	ExamID    int64  `json:"exam_id"`
+	Title     string `json:"title"`
+	Points    int64  `json:"points"`
+	SortOrder int    `json:"sort_order"`
 }
 
 type AddQuestionRequest struct {
-	Title string `json:"title" validate:"required"`
-	Points int64 `json:"Points" validate:"required,min=1,max=10"`
-	SortOrder int `json:"sort_order"`
+	Title     string `json:"title" validate:"required"`
+	Points    int64  `json:"Points" validate:"required,min=1,max=10"`
+	SortOrder int    `json:"sort_order"`
 }
 
 type UpdateExamPublishRequest struct {
@@ -51,5 +50,5 @@ type Option struct {
 
 type CreateOptionRequest struct {
 	OptionText string `json:"option_text" validate:"required,min=1"`
-	IsCorrect  bool  `json:"is_correct" validate:"required"`
+	IsCorrect  bool   `json:"is_correct" validate:"required"`
 }

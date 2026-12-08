@@ -7,8 +7,7 @@ import (
 )
 
 type Handlers struct {
-	Auth    *auth.AuthHandler
+	Auth   *auth.AuthHandler
 	Course *course.CourseHandler
-	Exam *exam.ExamHandler
+	Exam   *exam.ExamHandler
 }
-

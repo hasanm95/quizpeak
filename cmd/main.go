@@ -19,9 +19,7 @@ import (
 
 var tokenAuth *jwtauth.JWTAuth
 
-
-
-func main(){
+func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -55,11 +53,10 @@ func main(){
 	examSvc := exam.NewExamService(examRepo)
 	examHandler := exam.NewExamHandler(examSvc)
 
-
 	h := &handler.Handlers{
-		Auth: authHandler,
+		Auth:   authHandler,
 		Course: courseHandler,
-		Exam: examHandler,
+		Exam:   examHandler,
 	}
 
 	r := router.NewRouter(h, tokenAuth)

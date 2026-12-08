@@ -17,10 +17,10 @@ func NewCourseHandler(svc CourseServiceInterface) *CourseHandler {
 	return &CourseHandler{svc: svc}
 }
 
-func (h *CourseHandler) CreateCourse(w http.ResponseWriter, r *http.Request)  {
+func (h *CourseHandler) CreateCourse(w http.ResponseWriter, r *http.Request) {
 	var req CreateCourseRequest
 
-	if !httpx.DecodeAndValidate(w,r, &req) {
+	if !httpx.DecodeAndValidate(w, r, &req) {
 		return
 	}
 
@@ -49,7 +49,7 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 
 	module, err := h.svc.CreateModule(r.Context(), courseId, req.Title, req.SortOrder)
 	if err != nil {
-		if errors.Is(err, ErrCourseNotFound){
+		if errors.Is(err, ErrCourseNotFound) {
 			httpx.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -77,7 +77,7 @@ func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
 	lesson, err := h.svc.CreateLesson(r.Context(), req.Title, req.Length, req.VideoURL, req.Content, moduleId, req.SortOrder)
 
 	if err != nil {
-		if errors.Is(err, ErrModuleNotFound){
+		if errors.Is(err, ErrModuleNotFound) {
 			httpx.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}

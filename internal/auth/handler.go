@@ -21,7 +21,6 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
 	user, err := h.svc.Signup(r.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrUserAlreadyExists) {

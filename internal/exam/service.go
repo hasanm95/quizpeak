@@ -12,15 +12,15 @@ type ExamService struct {
 
 type ExamServiceInterface interface {
 	CreateExam(
-		ctx context.Context, 
-		title string, 
-		description string, 
-		time_limit_seconds int, 
-		opens_at time.Time, 
-		is_published bool, 
-		created_by int64, 
+		ctx context.Context,
+		title string,
+		description string,
+		time_limit_seconds int,
+		opens_at time.Time,
+		is_published bool,
+		created_by int64,
 		course_id int64,
-		) (*Exam, error)
+	) (*Exam, error)
 	AddQuestion(ctx context.Context, exam_id int64, title string, points int64, sort_order int) (*Question, error)
 	SetExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
 	AddOption(ctx context.Context, question_id int64, option_text string, is_correct bool) (*Option, error)
@@ -33,25 +33,25 @@ func NewExamService(repo ExamRepositoryInterface) *ExamService {
 }
 
 func (s *ExamService) CreateExam(
-	ctx context.Context, 
-	title string, 
-	description string, 
-	time_limit_seconds int, 
-	opens_at time.Time, 
-	is_published bool, 
-	created_by int64,  
+	ctx context.Context,
+	title string,
+	description string,
+	time_limit_seconds int,
+	opens_at time.Time,
+	is_published bool,
+	created_by int64,
 	course_id int64,
-	) (*Exam, error) {
+) (*Exam, error) {
 	title = strings.TrimSpace(title)
 	description = strings.TrimSpace(description)
 
 	exam := &Exam{
-		Title: title,
-		Description: description,
+		Title:            title,
+		Description:      description,
 		TimeLimitSeconds: time_limit_seconds,
-		OpensAt: opens_at,
-		CreatedBy: created_by,
-		CourseID: course_id,
+		OpensAt:          opens_at,
+		CreatedBy:        created_by,
+		CourseID:         course_id,
 	}
 
 	err := s.repo.CreateExam(ctx, exam)
@@ -63,9 +63,9 @@ func (s *ExamService) AddQuestion(ctx context.Context, exam_id int64, title stri
 	title = strings.TrimSpace(title)
 
 	question := &Question{
-		ExamID: exam_id,
-		Title: title,
-		Points: points,
+		ExamID:    exam_id,
+		Title:     title,
+		Points:    points,
 		SortOrder: sort_order,
 	}
 

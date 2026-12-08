@@ -6,18 +6,18 @@ import (
 )
 
 type CourseService struct {
-	repo      CourseRepositoryInterface
+	repo CourseRepositoryInterface
 }
 
 type CourseServiceInterface interface {
 	CreateCourse(ctx context.Context, title string) (*Course, error)
 	CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error)
-	CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int)(*Lesson, error)
+	CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int) (*Lesson, error)
 }
 
 func NewCourseService(repo CourseRepositoryInterface) *CourseService {
 	return &CourseService{
-		repo:      repo,
+		repo: repo,
 	}
 }
 
@@ -25,7 +25,7 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course
 	title = strings.TrimSpace(title)
 
 	course := &Course{
-		Title:        title,
+		Title: title,
 	}
 
 	err := s.repo.CreateCourse(ctx, course)
@@ -43,8 +43,8 @@ func (s *CourseService) CreateModule(ctx context.Context, course_id int, title s
 	title = strings.TrimSpace(title)
 
 	module := &Module{
-		Title: title,
-		CourseID: course_id,
+		Title:     title,
+		CourseID:  course_id,
 		SortOrder: sort_order,
 	}
 
@@ -59,16 +59,16 @@ func (s *CourseService) CreateLesson(ctx context.Context, title string, length i
 	if err != nil {
 		return nil, err
 	}
-	
+
 	title = strings.TrimSpace(title)
 	content = strings.TrimSpace(content)
 
 	lesson := &Lesson{
-		Title: title,
-		Length: length,
-		VideoURL: video_url,
-		Content: content,
-		ModuleID: module_Id,
+		Title:     title,
+		Length:    length,
+		VideoURL:  video_url,
+		Content:   content,
+		ModuleID:  module_Id,
 		SortOrder: sort_order,
 	}
 
