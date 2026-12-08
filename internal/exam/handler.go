@@ -114,3 +114,30 @@ func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Req
 
 	httpx.JSON(w, http.StatusOK, updatedExam)
 }
+
+func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	questionId, err := strconv.Atoi(idStr)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+
+
+	var req CreateOptionRequest
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	option, err := h.svc.AddOption(r.Context(), int64(questionId), req.OptionText, req.IsCorrect)
+	if err != nil {
+		if errors.Is(err, ErrQuestionNotFound) {
+			httpx.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "failed to add option")
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, option)
+}

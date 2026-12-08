@@ -41,3 +41,15 @@ type AddQuestionRequest struct {
 type UpdateExamPublishRequest struct {
 	IsPublished *bool `json:"is_published" validate:"required"`
 }
+
+type Option struct {
+	ID         int64  `json:"id"`
+	QuestionID int64  `json:"question_id"`
+	OptionText string `json:"option_text"`
+	IsCorrect  bool   `json:"is_correct"`
+}
+
+type CreateOptionRequest struct {
+	OptionText string `json:"option_text" validate:"required,min=1"`
+	IsCorrect  bool  `json:"is_correct" validate:"required"`
+}

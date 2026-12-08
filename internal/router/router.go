@@ -55,8 +55,9 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth)*chi.Mux{
 			r.Post("/courses/{id}/modules", h.Course.CreateModule)
 			r.Post("/modules/{id}/lessons", h.Course.CreateLesson)
 			r.Post("/exams", h.Exam.CreateExam)
-			r.Post("/exams/{id}/questions", h.Exam.AddQuestion)
 			r.Patch("/exams/{id}", h.Exam.UpdateExamPublishStatus)
+			r.Post("/exams/{id}/questions", h.Exam.AddQuestion)
+			r.Post("/questions/{id}/options", h.Exam.AddOption)
 		})
 	})
 
