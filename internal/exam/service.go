@@ -21,6 +21,7 @@ type ExamServiceInterface interface {
 		created_by int64, 
 		course_id int64,
 		) (*Exam, error)
+	AddQuestion(ctx context.Context, exam_id int64, title string, points int64, sort_order int) (*Question, error)
 }
 
 func NewExamService(repo ExamRepositoryInterface) *ExamService {
@@ -54,4 +55,19 @@ func (s *ExamService) CreateExam(
 	err := s.repo.CreateExam(ctx, exam)
 
 	return exam, err
+}
+
+func (s *ExamService) AddQuestion(ctx context.Context, exam_id int64, title string, points int64, sort_order int) (*Question, error) {
+	title = strings.TrimSpace(title)
+
+	question := &Question{
+		ExamID: exam_id,
+		Title: title,
+		Points: points,
+		SortOrder: sort_order,
+	}
+
+	err := s.repo.AddQuestion(ctx, question)
+
+	return question, err
 }

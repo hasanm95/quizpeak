@@ -23,3 +23,17 @@ type CreateExamRequest struct {
 	IsPublished      bool      `json:"is_published"`
 	CourseID         int64     `json:"course_id" validate:"required"`
 }
+
+type Question struct {
+	ID               int64     `json:"id"`
+	ExamID           int64     `json:"exam_id"`
+	Title            string    `json:"title"`
+	Points int64       `json:"points"`
+	SortOrder int       `json:"sort_order"`
+}
+
+type AddQuestionRequest struct {
+	Title string `json:"title" validate:"required"`
+	Points int64 `json:"Points" validate:"required,min=1,max=10"`
+	SortOrder int `json:"sort_order"`
+}

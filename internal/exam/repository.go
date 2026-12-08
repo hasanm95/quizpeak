@@ -15,6 +15,7 @@ type ExamRepository struct {
 
 type ExamRepositoryInterface interface {
 	CreateExam(ctx context.Context, exam *Exam) error
+	AddQuestion(ctx context.Context, question *Question) error
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -25,6 +26,7 @@ func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
 
 var (
 	ErrCourseNotFound = errors.New("course not found")
+	ErrExamNotFound = errors.New("exam not found")
 )
 
 func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
@@ -36,5 +38,17 @@ func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return ErrCourseNotFound
 	}
+	return err
+}
+
+func (r *ExamRepository) AddQuestion(ctx context.Context, question *Question) error {
+	query := `INSERT INTO questions(exam_id, title, points, sort_order) VALUES($1, $2, $3, $4) RETURNING id`
+
+	err := r.pool.QueryRow(ctx, query, question.ExamID, question.Title, question.Points, question.SortOrder).Scan(&question.ID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return ErrExamNotFound
+	}
+
 	return err
 }

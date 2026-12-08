@@ -3,7 +3,9 @@ package exam
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/quizpeak/internal/httpx"
 )
@@ -56,4 +58,32 @@ func (h *ExamHandler) CreateExam(w http.ResponseWriter, r *http.Request){
 	}
 
 	httpx.JSON(w, http.StatusCreated, exam)
+}
+
+func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
+	var req AddQuestionRequest
+
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	idStr := chi.URLParam(r, "id")
+	examId, err := strconv.Atoi(idStr)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+
+	question, err := h.svc.AddQuestion(r.Context(), int64(examId), req.Title, req.Points, req.SortOrder)
+
+	if err != nil {
+		if errors.Is(err, ErrExamNotFound) {
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		httpx.Error(w, http.StatusBadRequest, "failed to add question")
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, question)
 }
