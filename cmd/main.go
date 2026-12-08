@@ -12,6 +12,7 @@ import (
 	"github.com/hasanm95/quizpeak/internal/config"
 	"github.com/hasanm95/quizpeak/internal/course"
 	"github.com/hasanm95/quizpeak/internal/database"
+	"github.com/hasanm95/quizpeak/internal/exam"
 	"github.com/hasanm95/quizpeak/internal/handler"
 	"github.com/hasanm95/quizpeak/internal/router"
 )
@@ -49,10 +50,16 @@ func main(){
 	courseSvc := course.NewCourseService(courseRepo)
 	courseHandler := course.NewCourseHandler(courseSvc)
 
+	// Exam
+	examRepo := exam.NewExamRepository(pool)
+	examSvc := exam.NewExamService(examRepo)
+	examHandler := exam.NewExamHandler(examSvc)
+
 
 	h := &handler.Handlers{
 		Auth: authHandler,
 		Course: courseHandler,
+		Exam: examHandler,
 	}
 
 	r := router.NewRouter(h, tokenAuth)
