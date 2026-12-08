@@ -3,8 +3,10 @@ package exam
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,6 +18,7 @@ type ExamRepository struct {
 type ExamRepositoryInterface interface {
 	CreateExam(ctx context.Context, exam *Exam) error
 	AddQuestion(ctx context.Context, question *Question) error
+	UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -51,4 +54,30 @@ func (r *ExamRepository) AddQuestion(ctx context.Context, question *Question) er
 	}
 
 	return err
+}
+
+func (r *ExamRepository) UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error) {
+	query := `UPDATE exams SET is_published = $1 WHERE id = $2 RETURNING id, title, description, time_limit_seconds, opens_at, is_published, created_by, created_at, course_id`
+
+	var e Exam
+	err := r.pool.QueryRow(ctx, query, is_published, exam_id).Scan(		
+		&e.ID,
+		&e.Title,
+		&e.Description,
+		&e.TimeLimitSeconds,
+		&e.OpensAt,
+		&e.IsPublished,
+		&e.CreatedBy,
+		&e.CreatedAt,
+		&e.CourseID,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrExamNotFound
+		}
+		return nil, fmt.Errorf("failed to update exam publish status: %w", err)
+	}
+
+	return &e, nil
 }

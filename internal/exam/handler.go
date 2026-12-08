@@ -87,3 +87,30 @@ func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusCreated, question)
 }
+
+func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	examId, err := strconv.Atoi(idStr)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+
+	var req UpdateExamPublishRequest
+
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	updatedExam, err := h.svc.SetExamPublishStatus(r.Context(), int64(examId), *req.IsPublished)
+	if err != nil {
+		if errors.Is(err, ErrExamNotFound) {
+			httpx.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "failed to update exam")
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, updatedExam)
+}

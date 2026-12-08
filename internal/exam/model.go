@@ -37,3 +37,7 @@ type AddQuestionRequest struct {
 	Points int64 `json:"Points" validate:"required,min=1,max=10"`
 	SortOrder int `json:"sort_order"`
 }
+
+type UpdateExamPublishRequest struct {
+	IsPublished *bool `json:"is_published" validate:"required"`
+}
