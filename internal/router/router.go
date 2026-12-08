@@ -41,6 +41,7 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 			r.Use(custommiddleware.RequireRoles(("student")))
 			r.Get("/courses", h.Course.GetEnrolledCourses)
 			r.Get("/courses/{id}", h.Course.GetCourseDetail)
+			r.Put("/lessons/{id}/progress", h.Course.UpdateLessonProgress)
 		})
 
 		// Teacher Routes

@@ -133,3 +133,37 @@ func (h *CourseHandler) GetCourseDetail(w http.ResponseWriter, r *http.Request) 
 
 	httpx.JSON(w, http.StatusOK, detail)
 }
+
+func (h *CourseHandler) UpdateLessonProgress(w http.ResponseWriter, r *http.Request) {
+	student_id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	lesson_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || lesson_id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid lesson id")
+		return
+	}
+
+	var req UpdateLessonProgressRequest
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	progress, err := h.svc.UpdateLessonProgress(r.Context(), student_id, lesson_id, *req.LastSeen, *req.IsCompleted)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrLessonNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrNotEnrolled):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to update lesson progress")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, progress)
+}

@@ -65,3 +65,15 @@ type CourseDetailResponse struct {
 	CompletedLessons int                 `json:"completed_lessons"`
 	Modules          []ModuleWithLessons `json:"modules"`
 }
+
+type UpdateLessonProgressRequest struct {
+	LastSeen    *int  `json:"last_seen" validate:"required,min=0"`
+	IsCompleted *bool `json:"is_completed" validate:"required"`
+}
+
+type LessonProgress struct {
+	UserID      int64 `json:"user_id"`
+	LessonID    int64 `json:"lesson_id"`
+	LastSeen    int   `json:"last_seen"`
+	IsCompleted bool  `json:"is_completed"`
+}

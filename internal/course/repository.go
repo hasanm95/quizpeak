@@ -21,6 +21,7 @@ type CourseRepositoryInterface interface {
 	GetModuleByID(ctx context.Context, id int) (*Module, error)
 	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
 	GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error)
+	UpsertLessonProgress(ctx  context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
 }
 
 func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
@@ -33,6 +34,7 @@ var (
 	ErrCourseNotFound = errors.New("course not found")
 	ErrModuleNotFound = errors.New("module not found")
 	ErrNotEnrolled    = errors.New("student is not enrolled in this course")
+	ErrLessonNotFound = errors.New("lesson not found")
 )
 
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
@@ -240,4 +242,50 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 		CompletedLessons: completed_lessons,
 		Modules:          modules,
 	}, nil
+}
+
+func (r *CourseRepository) UpsertLessonProgress(ctx  context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
+	// 1. Verify the lesson exist and student is enrolled in course
+	access_query := `
+		SELECT (ce.student_id IS NOT NULL) AS is_enrolled FROM lessons l
+		INNER JOIN modules m ON m.id = l.module_id
+		LEFT JOIN course_enrollments ce ON ce.course_id = m.course_id AND ce.student_id = $2
+		WHERE l.id = $1
+	`
+
+	var isEnrolled bool
+	err := r.pool.QueryRow(ctx, access_query, lesson_id, user_id).Scan(&isEnrolled)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrLessonNotFound
+		}
+		return nil, fmt.Errorf("failed to check lesson access: %w", err)
+	}
+
+	if !isEnrolled {
+		return nil, ErrNotEnrolled
+	}
+
+	// 2. Upsert progress
+	upsert_query := `
+		INSERT INTO lesson_progress (user_id, lesson_id, last_seen, is_completed)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (user_id, lesson_id)
+		DO UPDATE SET
+			last_seen = EXCLUDED.last_seen,
+			is_completed = lesson_progress.is_completed OR EXCLUDED.is_completed
+		RETURNING user_id, lesson_id, last_seen, is_completed
+	`
+	var progress LessonProgress
+	err = r.pool.QueryRow(ctx, upsert_query, user_id, lesson_id, last_seen, is_completed).Scan(
+		&progress.UserID,
+		&progress.LessonID,
+		&progress.LastSeen,
+		&progress.IsCompleted,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upsert lesson progress: %w", err)
+	}
+
+	return &progress, nil
 }

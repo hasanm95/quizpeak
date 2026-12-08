@@ -15,6 +15,7 @@ type CourseServiceInterface interface {
 	CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int) (*Lesson, error)
 	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
 	GetCourseWithProgress(ctx context.Context, course_id int64, student_id int64) (*CourseDetailResponse, error)
+	UpdateLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
 }
 
 func NewCourseService(repo CourseRepositoryInterface) *CourseService {
@@ -83,6 +84,10 @@ func (s *CourseService) GetEnrolledCourses(ctx context.Context, student_id int64
 	return s.repo.GetEnrolledCourses(ctx, student_id)
 }
 
-func (s *CourseService) GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error) {
-	return s.repo.GetCourseWithProgress(ctx, courseID, studentID)
+func (s *CourseService) GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error) {
+	return s.repo.GetCourseWithProgress(ctx, course_id, student_id)
+}
+
+func (s *CourseService) UpdateLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
+	return s.repo.UpsertLessonProgress(ctx, user_id, lesson_id, last_seen, is_completed)
 }
