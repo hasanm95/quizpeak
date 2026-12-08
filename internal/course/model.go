@@ -38,3 +38,30 @@ type CreateLessonRequest struct {
 	Content   string `json:"content" validate:"required"`
 	SortOrder int    `json:"sort_order" validate:"required"`
 }
+
+type LessonWithProgress struct {
+	ID          int64   `json:"id"`
+	ModuleID    int64   `json:"module_id"`
+	Title       string  `json:"title"`
+	Length      int     `json:"length"`
+	VideoURL    *string `json:"video_url,omitempty"`
+	Content     *string `json:"content,omitempty"`
+	SortOrder   int     `json:"sort_order"`
+	LastSeen    int     `json:"last_seen"`
+	IsCompleted bool    `json:"is_completed"`
+}
+
+type ModuleWithLessons struct {
+	ID        int64                `json:"id"`
+	CourseID  int64                `json:"course_id"`
+	Title     string               `json:"title"`
+	SortOrder int                  `json:"sort_order"`
+	Lessons   []LessonWithProgress `json:"lessons"`
+}
+
+type CourseDetailResponse struct {
+	Course           Course              `json:"course"`
+	TotalLessons     int                 `json:"total_lessons"`
+	CompletedLessons int                 `json:"completed_lessons"`
+	Modules          []ModuleWithLessons `json:"modules"`
+}

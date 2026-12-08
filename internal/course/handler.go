@@ -103,3 +103,33 @@ func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Reques
 
 	httpx.JSON(w, http.StatusOK, courses)
 }
+
+func (h *CourseHandler) GetCourseDetail(w http.ResponseWriter, r *http.Request) {
+	student_id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	course_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || course_id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+
+	detail, err := h.svc.GetCourseWithProgress(r.Context(), course_id, student_id)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrCourseNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrNotEnrolled):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to fetch course details")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, detail)
+}

@@ -40,6 +40,7 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		r.Group(func(r chi.Router) {
 			r.Use(custommiddleware.RequireRoles(("student")))
 			r.Get("/courses", h.Course.GetEnrolledCourses)
+			r.Get("/courses/{id}", h.Course.GetCourseDetail)
 		})
 
 		// Teacher Routes

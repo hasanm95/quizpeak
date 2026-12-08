@@ -20,6 +20,7 @@ type CourseRepositoryInterface interface {
 	GetCourseByID(ctx context.Context, id int) (*Course, error)
 	GetModuleByID(ctx context.Context, id int) (*Module, error)
 	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
+	GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error)
 }
 
 func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
@@ -31,6 +32,7 @@ func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
 var (
 	ErrCourseNotFound = errors.New("course not found")
 	ErrModuleNotFound = errors.New("module not found")
+	ErrNotEnrolled    = errors.New("student is not enrolled in this course")
 )
 
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
@@ -109,4 +111,133 @@ func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, student_id in
 	}
 
 	return courses, rows.Err()
+}
+
+func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error) {
+	// 1. Fetch courses and verify student enrollment
+	course_query := `SELECT c.id, c.title, (ce.student_id IS NOT NULL) AS is_enrolled FROM courses c LEFT JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = $2 WHERE c.id = $1`
+
+	var c Course
+	var is_enrolled bool
+	err := r.pool.QueryRow(ctx, course_query, course_id, student_id).Scan(
+		&c.ID,
+		&c.Title,
+		&is_enrolled,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrCourseNotFound
+		}
+		return nil, fmt.Errorf("failed to get course: %w", err)
+	}
+
+	if !is_enrolled {
+		return nil, ErrNotEnrolled
+	}
+
+	// 2. Fetch modules, lessons, and student's lesson_progress
+	curriculum_query := `
+		SELECT
+			m.id,
+			m.title,
+			m.sort_order,
+			l.id,
+			l.title,
+			l.length,
+			l.video_url,
+			l.content,
+			l.sort_order,
+			COALESCE(lp.last_seen, 0) AS last_seen,
+			COALESCE(lp.is_completed, false) AS is_completed
+		FROM modules m
+		LEFT JOIN lessons l ON l.module_id = m.id
+		LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id
+		WHERE m.course_id = $1
+		ORDER BY m.sort_order ASC, m.id ASC, l.sort_order ASC, l.id ASC
+	`
+
+	rows, err := r.pool.Query(ctx, curriculum_query, course_id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query course curriculum: %w", err)
+	}
+	defer rows.Close()
+
+	modules := make([]ModuleWithLessons, 0)
+	module_index_map := make(map[int64]int)
+	total_lessons := 0
+	completed_lessons := 0;
+
+	for rows.Next() {
+		var (
+			mod_id        int64
+			mod_title     string
+			mod_sort_order int
+			lesson_id     *int64
+			lesson_title  *string
+			lesson_length *int
+			video_url     *string
+			content      *string
+			lesson_order  *int
+			last_seen     int
+			is_completed  bool
+		)
+
+		if err := rows.Scan(
+			&mod_id,
+			&mod_title,
+			&mod_sort_order,
+			&lesson_id,
+			&lesson_title,
+			&lesson_length,
+			&video_url,
+			&content,
+			&lesson_order,
+			&last_seen,
+			&is_completed,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan curriculum row: %w", err)
+		}
+
+		idx, exists := module_index_map[mod_id]
+		if !exists {
+			modules = append(modules, ModuleWithLessons{
+				ID: mod_id,
+				CourseID: course_id,
+				Title: mod_title,
+				SortOrder: mod_sort_order,
+				Lessons:   make([]LessonWithProgress, 0),
+			})
+			idx = len(modules) - 1
+			module_index_map[mod_id] = idx
+		}
+
+		if lesson_id != nil {
+			total_lessons++
+			if is_completed {
+				completed_lessons++
+			}
+			modules[idx].Lessons = append(modules[idx].Lessons, LessonWithProgress{
+				ID:          *lesson_id,
+				ModuleID:    mod_id,
+				Title:       *lesson_title,
+				Length:      *lesson_length,
+				VideoURL:    video_url,
+				Content:     content,
+				SortOrder:   *lesson_order,
+				LastSeen:    last_seen,
+				IsCompleted: is_completed,
+			})
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating curriculum rows: %w", err)
+	}
+
+	return &CourseDetailResponse{
+		Course:           c,
+		TotalLessons:     total_lessons,
+		CompletedLessons: completed_lessons,
+		Modules:          modules,
+	}, nil
 }
