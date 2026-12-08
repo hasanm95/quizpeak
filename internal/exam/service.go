@@ -24,6 +24,7 @@ type ExamServiceInterface interface {
 	AddQuestion(ctx context.Context, exam_id int64, title string, points int64, sort_order int) (*Question, error)
 	SetExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
 	AddOption(ctx context.Context, question_id int64, option_text string, is_correct bool) (*Option, error)
+	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
 }
 
 func NewExamService(repo ExamRepositoryInterface) *ExamService {
@@ -90,4 +91,8 @@ func (s *ExamService) AddOption(ctx context.Context, question_id int64, option_t
 	}
 
 	return option, nil
+}
+
+func (s *ExamService) StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error) {
+	return s.repo.StartExam(ctx, student_id, exam_id)
 }

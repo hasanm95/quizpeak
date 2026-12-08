@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/quizpeak/internal/httpx"
+	"github.com/hasanm95/quizpeak/internal/middleware"
 )
 
 type ExamHandler struct {
@@ -139,4 +140,41 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, http.StatusCreated, option)
+}
+
+func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
+	student_id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	exam_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || exam_id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid exam id")
+		return
+	}
+
+	attempt, created, err := h.svc.StartExam(r.Context(), student_id, exam_id)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrExamNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrNotEnrolled), errors.Is(err, ErrExamNotPublished):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrExamNotOpenedYet):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to start exam")
+		}
+		return
+	}
+
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+
+	httpx.JSON(w, status, attempt)
 }
