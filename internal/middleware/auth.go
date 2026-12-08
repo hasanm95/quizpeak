@@ -1,10 +1,24 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-chi/jwtauth/v5"
 )
+
+func UserIDFromContext(ctx context.Context) (int64, bool) {
+	_, claims, err := jwtauth.FromContext(ctx)
+	if err != nil {
+		return 0, false
+	}
+
+	if idFloat, ok := claims["user_id"].(float64); ok && idFloat > 0 {
+		return int64(idFloat), true
+	}
+
+	return 0, false
+}
 
 func RequireRoles(allowedRoles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
