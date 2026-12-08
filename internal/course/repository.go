@@ -3,6 +3,7 @@ package course
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,6 +19,7 @@ type CourseRepositoryInterface interface {
 	CreateLesson(ctx context.Context, lesson *Lesson) error
 	GetCourseByID(ctx context.Context, id int) (*Course, error)
 	GetModuleByID(ctx context.Context, id int) (*Module, error)
+	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
 }
 
 func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
@@ -86,4 +88,25 @@ func (r *CourseRepository) GetModuleByID(ctx context.Context, id int) (*Module, 
 	}
 
 	return &module, err
+}
+
+func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error) {
+	query := `SELECT c.id, c.title FROM courses c INNER JOIN course_enrollments e ON e.course_id = c.id WHERE e.student_id = $1 ORDER BY e.created_at DESC`
+
+	rows, err := r.pool.Query(ctx, query, student_id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query enrolled courses: %w", err)
+	}
+	defer rows.Close()
+
+	courses := make([]Course, 0)
+	for rows.Next() {
+		var c Course
+		if err := rows.Scan(&c.ID, &c.Title); err != nil {
+			return nil, fmt.Errorf("failed to scan course: %w", err)
+		}
+		courses = append(courses, c)
+	}
+
+	return courses, rows.Err()
 }

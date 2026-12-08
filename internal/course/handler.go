@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hasanm95/quizpeak/internal/httpx"
+	"github.com/hasanm95/quizpeak/internal/middleware"
 )
 
 type CourseHandler struct {
@@ -86,4 +87,19 @@ func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, http.StatusCreated, lesson)
+}
+
+func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Request) {
+	student_id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	courses, err := h.svc.GetEnrolledCourses(r.Context(), student_id)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "failed to fetch enrolled courses")
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, courses)
 }
