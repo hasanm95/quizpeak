@@ -25,6 +25,7 @@ type ExamRepositoryInterface interface {
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
 	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
 	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
+	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -666,4 +667,53 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 	}
 
 	return res, nil
+}
+
+func (r *ExamRepository) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error) {
+	query := `
+		SELECT 
+			ea.id,
+			ea.exam_id,
+			e.title,
+			c.id,
+			c.title,
+			ea.started_at,
+			ea.expires_at,
+			ea.submitted_at,
+			ea.status,
+			ea.score
+		FROM exam_attempts ea
+		INNER JOIN exams e ON e.id = ea.exam_id
+		INNER JOIN courses c ON c.id = e.course_id
+		WHERE ea.student_id = $1
+		ORDER BY ea.started_at DESC
+	`
+
+	rows, err := r.pool.Query(ctx, query, studentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query student attempts: %w", err)
+	}
+	defer rows.Close()
+
+	attempts := make([]StudentAttemptSummary, 0)
+	for rows.Next() {
+		var item StudentAttemptSummary
+		if err := rows.Scan(
+			&item.AttemptID,
+			&item.ExamID,
+			&item.ExamTitle,
+			&item.CourseID,
+			&item.CourseTitle,
+			&item.StartedAt,
+			&item.ExpiresAt,
+			&item.SubmittedAt,
+			&item.Status,
+			&item.Score,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan student attempt: %w", err)
+		}
+		attempts = append(attempts, item)
+	}
+
+	return attempts, rows.Err()
 }

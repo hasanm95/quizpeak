@@ -124,3 +124,16 @@ type AttemptResultResponse struct {
 	TotalPoints int64               `json:"total_points"`
 	Questions   []ResultQuestionDTO `json:"questions"`
 }
+
+type StudentAttemptSummary struct {
+	AttemptID   int64      `json:"attempt_id"`
+	ExamID      int64      `json:"exam_id"`
+	ExamTitle   string     `json:"exam_title"`
+	CourseID    int64      `json:"course_id"`
+	CourseTitle string     `json:"course_title"`
+	StartedAt   time.Time  `json:"started_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	SubmittedAt *time.Time `json:"submitted_at,omitempty"`
+	Status      string     `json:"status"`
+	Score       *int       `json:"score,omitempty"`
+}

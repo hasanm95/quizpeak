@@ -309,3 +309,19 @@ func (h *ExamHandler) GetAttemptResult(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusOK, result)
 }
+
+func (h *ExamHandler) GetStudentAttempts(w http.ResponseWriter, r *http.Request) {
+	studentID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	attempts, err := h.svc.GetStudentAttempts(r.Context(), studentID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "failed to fetch attempts")
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, attempts)
+}
