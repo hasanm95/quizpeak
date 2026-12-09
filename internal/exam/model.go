@@ -97,3 +97,30 @@ type ActiveAttemptResponse struct {
 	Status      string               `json:"status"`
 	Questions   []AttemptQuestionDTO `json:"questions"`
 }
+
+type ResultOptionDTO struct {
+	ID         int64  `json:"id"`
+	OptionText string `json:"option_text"`
+	IsCorrect  bool   `json:"is_correct"`
+}
+
+type ResultQuestionDTO struct {
+	ID               int64             `json:"id"`
+	Title            string            `json:"title"`
+	Points           int64             `json:"points"`
+	SortOrder        int               `json:"sort_order"`
+	SelectedOptionID *int64            `json:"selected_option_id"`
+	EarnedPoints     int64             `json:"earned_points"`
+	Options          []ResultOptionDTO `json:"options"`
+}
+
+type AttemptResultResponse struct {
+	AttemptID   int64               `json:"attempt_id"`
+	ExamID      int64               `json:"exam_id"`
+	ExamTitle   string              `json:"exam_title"`
+	StartedAt   time.Time           `json:"started_at"`
+	SubmittedAt time.Time           `json:"submitted_at"`
+	Score       int                 `json:"score"`
+	TotalPoints int64               `json:"total_points"`
+	Questions   []ResultQuestionDTO `json:"questions"`
+}

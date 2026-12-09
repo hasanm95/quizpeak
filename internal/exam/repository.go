@@ -24,6 +24,7 @@ type ExamRepositoryInterface interface {
 	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
 	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
+	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -45,6 +46,8 @@ var (
 	ErrForbiddenAttempt     = errors.New("attempt does not belong to this student")
 	ErrAttemptAlreadyClosed = errors.New("attempt is already submitted or expired")
 	ErrInvalidQuestionOrOpt = errors.New("invalid question or option does not belong to this question")
+	ErrAttemptNotSubmitted  = errors.New("attempt has not been submitted yet")
+	ErrNotCourseOwner       = errors.New("only the teacher who owns this course can view results")
 )
 
 func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
@@ -515,4 +518,152 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 	}
 
 	return &updated, nil
+}
+
+func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studentID int64) (*AttemptResultResponse, error) {
+	query := `
+		SELECT 
+			ea.id,
+			ea.exam_id,
+			e.title,
+			ea.student_id,
+			ea.started_at,
+			ea.submitted_at,
+			ea.status,
+			ea.score,
+			q.id,
+			q.title,
+			q.points,
+			q.sort_order,
+			o.id,
+			o.option_text,
+			o.is_correct,
+			aa.selected_option_id
+		FROM exam_attempts ea
+		INNER JOIN exams e ON e.id = ea.exam_id
+		LEFT JOIN questions q ON q.exam_id = ea.exam_id
+		LEFT JOIN options o ON o.question_id = q.id
+		LEFT JOIN attempt_answers aa ON aa.attempt_id = ea.id AND aa.question_id = q.id
+		WHERE ea.id = $1
+		ORDER BY q.sort_order ASC, q.id ASC, o.id ASC
+	`
+
+	rows, err := r.pool.Query(ctx, query, attemptID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query attempt result: %w", err)
+	}
+	defer rows.Close()
+
+	var (
+		res           *AttemptResultResponse
+		questionIndex = make(map[int64]int)
+		seenOptions   = make(map[int64]bool)
+		foundAnyRow   bool
+	)
+
+	for rows.Next() {
+		foundAnyRow = true
+
+		var (
+			attID            int64
+			examID           int64
+			examTitle        string
+			ownerID          int64
+			startedAt        time.Time
+			submittedAt      *time.Time
+			status           string
+			score            *int
+			questionID       *int64
+			questionTitle    *string
+			questionPoints   *int64
+			questionOrder    *int
+			optionID         *int64
+			optionText       *string
+			optionIsCorrect  *bool
+			selectedOptionID *int64
+		)
+
+		if err := rows.Scan(
+			&attID,
+			&examID,
+			&examTitle,
+			&ownerID,
+			&startedAt,
+			&submittedAt,
+			&status,
+			&score,
+			&questionID,
+			&questionTitle,
+			&questionPoints,
+			&questionOrder,
+			&optionID,
+			&optionText,
+			&optionIsCorrect,
+			&selectedOptionID,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan attempt result row: %w", err)
+		}
+
+		// Verify ownership and submitted status on the first row
+		if res == nil {
+			if ownerID != studentID {
+				return nil, ErrForbiddenAttempt
+			}
+			if status != "submitted" || submittedAt == nil || score == nil {
+				return nil, ErrAttemptNotSubmitted
+			}
+
+			res = &AttemptResultResponse{
+				AttemptID:   attID,
+				ExamID:      examID,
+				ExamTitle:   examTitle,
+				StartedAt:   startedAt,
+				SubmittedAt: *submittedAt,
+				Score:       *score,
+				Questions:   make([]ResultQuestionDTO, 0),
+			}
+		}
+
+		if questionID != nil {
+			qIdx, exists := questionIndex[*questionID]
+			if !exists {
+				res.TotalPoints += *questionPoints
+				res.Questions = append(res.Questions, ResultQuestionDTO{
+					ID:               *questionID,
+					Title:            *questionTitle,
+					Points:           *questionPoints,
+					SortOrder:        *questionOrder,
+					SelectedOptionID: selectedOptionID,
+					EarnedPoints:     0,
+					Options:          make([]ResultOptionDTO, 0),
+				})
+				qIdx = len(res.Questions) - 1
+				questionIndex[*questionID] = qIdx
+			}
+
+			if optionID != nil && !seenOptions[*optionID] {
+				seenOptions[*optionID] = true
+				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, ResultOptionDTO{
+					ID:         *optionID,
+					OptionText: *optionText,
+					IsCorrect:  *optionIsCorrect,
+				})
+
+				// Award question points if this option was selected and is correct
+				if selectedOptionID != nil && *selectedOptionID == *optionID && *optionIsCorrect {
+					res.Questions[qIdx].EarnedPoints = *questionPoints
+				}
+			}
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating attempt result rows: %w", err)
+	}
+
+	if !foundAnyRow {
+		return nil, ErrAttemptNotFound
+	}
+
+	return res, nil
 }

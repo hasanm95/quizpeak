@@ -28,6 +28,7 @@ type ExamServiceInterface interface {
 	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
 	GetActiveAttempt(ctx context.Context, student_id, attempt_id int64) (*ActiveAttemptResponse, error)
 	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
+	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
 }
 
 func NewExamService(repo ExamRepositoryInterface) *ExamService {
@@ -110,4 +111,8 @@ func (s *ExamService) GetActiveAttempt(ctx context.Context, student_id, attempt_
 
 func (s *ExamService) SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error) {
 	return s.repo.SubmitAttempt(ctx, student_id, attempt_id)
+}
+
+func (s *ExamService) GetAttemptResult(ctx context.Context, attemptID, studentID int64) (*AttemptResultResponse, error) {
+	return s.repo.GetAttemptResult(ctx, attemptID, studentID)
 }

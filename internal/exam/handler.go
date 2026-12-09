@@ -278,3 +278,34 @@ func (h *ExamHandler) SubmitAttempt(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusCreated, "OK")
 }
+
+func (h *ExamHandler) GetAttemptResult(w http.ResponseWriter, r *http.Request) {
+	studentID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	attemptID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || attemptID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid attempt id")
+		return
+	}
+
+	result, err := h.svc.GetAttemptResult(r.Context(), attemptID, studentID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrAttemptNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbiddenAttempt):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrAttemptNotSubmitted):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to load attempt result")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, result)
+}
