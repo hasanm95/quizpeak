@@ -26,6 +26,7 @@ type ExamRepositoryInterface interface {
 	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
 	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
 	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
+	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error) 
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -716,4 +717,86 @@ func (r *ExamRepository) GetStudentAttempts(ctx context.Context, studentID int64
 	}
 
 	return attempts, rows.Err()
+}
+
+func (r *ExamRepository) GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error) {
+	// 1. Verify exam exists, check course ownership, and compute total exam points
+	metaQuery := `
+		SELECT 
+			e.title,
+			COALESCE((SELECT SUM(q.points) FROM questions q WHERE q.exam_id = e.id), 0) AS total_points
+		FROM exams e
+		INNER JOIN courses c ON c.id = e.course_id
+		WHERE e.id = $1
+	`
+
+	var (
+		examTitle     string
+		courseOwnerID int64
+		totalPoints   int64
+	)
+
+	err := r.pool.QueryRow(ctx, metaQuery, examID).Scan(&examTitle, &courseOwnerID, &totalPoints)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrExamNotFound
+		}
+		return nil, fmt.Errorf("failed to check exam ownership: %w", err)
+	}
+
+	if courseOwnerID != teacherID {
+		return nil, ErrNotCourseOwner
+	}
+
+	// 2. Fetch all student attempts for this exam
+	resultsQuery := `
+		SELECT 
+			ea.id,
+			u.id,
+			u.name,
+			u.email,
+			ea.started_at,
+			ea.submitted_at,
+			ea.status,
+			ea.score
+		FROM exam_attempts ea
+		INNER JOIN users u ON u.id = ea.student_id
+		WHERE ea.exam_id = $1
+		ORDER BY ea.score DESC NULLS LAST, ea.submitted_at ASC NULLS LAST
+	`
+
+	rows, err := r.pool.Query(ctx, resultsQuery, examID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query exam results: %w", err)
+	}
+	defer rows.Close()
+
+	results := make([]StudentExamResultRow, 0)
+	for rows.Next() {
+		var row StudentExamResultRow
+		if err := rows.Scan(
+			&row.AttemptID,
+			&row.StudentID,
+			&row.StudentName,
+			&row.StudentEmail,
+			&row.StartedAt,
+			&row.SubmittedAt,
+			&row.Status,
+			&row.Score,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan student result row: %w", err)
+		}
+		results = append(results, row)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating exam results: %w", err)
+	}
+
+	return &TeacherExamResultsResponse{
+		ExamID:      examID,
+		ExamTitle:   examTitle,
+		TotalPoints: totalPoints,
+		Results:     results,
+	}, nil
 }

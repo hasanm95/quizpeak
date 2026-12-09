@@ -60,6 +60,7 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 			r.Patch("/exams/{id}", h.Exam.UpdateExamPublishStatus)
 			r.Post("/exams/{id}/questions", h.Exam.AddQuestion)
 			r.Post("/questions/{id}/options", h.Exam.AddOption)
+			r.Get("/exams/{id}/results", h.Exam.GetExamResults)
 		})
 	})
 

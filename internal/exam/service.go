@@ -30,6 +30,7 @@ type ExamServiceInterface interface {
 	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
 	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
 	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
+	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error) 
 }
 
 func NewExamService(repo ExamRepositoryInterface) *ExamService {
@@ -120,4 +121,8 @@ func (s *ExamService) GetAttemptResult(ctx context.Context, attemptID, studentID
 
 func (s *ExamService) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error) {
 	return s.repo.GetStudentAttempts(ctx, studentID)
+}
+
+func (s *ExamService) GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error) {
+	return s.repo.GetExamResultsForTeacher(ctx, examID, teacherID)
 }

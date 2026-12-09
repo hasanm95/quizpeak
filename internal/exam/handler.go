@@ -325,3 +325,32 @@ func (h *ExamHandler) GetStudentAttempts(w http.ResponseWriter, r *http.Request)
 
 	httpx.JSON(w, http.StatusOK, attempts)
 }
+
+func (h *ExamHandler) GetExamResults(w http.ResponseWriter, r *http.Request) {
+	teacherID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	examID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || examID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid exam id")
+		return
+	}
+
+	results, err := h.svc.GetExamResultsForTeacher(r.Context(), examID, teacherID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrExamNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrNotCourseOwner):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to fetch exam results")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, results)
+}

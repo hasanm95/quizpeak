@@ -137,3 +137,22 @@ type StudentAttemptSummary struct {
 	Status      string     `json:"status"`
 	Score       *int       `json:"score,omitempty"`
 }
+
+type StudentExamResultRow struct {
+	AttemptID    int64      `json:"attempt_id"`
+	StudentID    int64      `json:"student_id"`
+	StudentName  string     `json:"student_name"`
+	StudentEmail string     `json:"student_email"`
+	StartedAt    time.Time  `json:"started_at"`
+	SubmittedAt  *time.Time `json:"submitted_at,omitempty"`
+	Status       string     `json:"status"`
+	Score        *int       `json:"score,omitempty"`
+}
+
+
+type TeacherExamResultsResponse struct {
+	ExamID      int64                  `json:"exam_id"`
+	ExamTitle   string                 `json:"exam_title"`
+	TotalPoints int64                  `json:"total_points"`
+	Results     []StudentExamResultRow `json:"results"`
+}
