@@ -129,7 +129,7 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	option, err := h.svc.AddOption(r.Context(), int64(questionId), req.OptionText, req.IsCorrect)
+	option, err := h.svc.AddOption(r.Context(), int64(questionId), req.OptionText, *req.IsCorrect)
 	if err != nil {
 		if errors.Is(err, ErrQuestionNotFound) {
 			httpx.Error(w, http.StatusNotFound, err.Error())
@@ -177,4 +177,50 @@ func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, status, attempt)
+}
+
+func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
+	student_id, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	attempt_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || attempt_id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid attempt id")
+		return
+	}
+
+	question_id, err := strconv.ParseInt(chi.URLParam(r, "questionId"), 10, 64)
+	if err != nil || question_id <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid question id")
+		return
+	}
+
+	var req SaveAnswerRequest
+
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	saved_answer, err := h.svc.SaveAnswer(r.Context(), student_id, attempt_id, question_id, req.SelectedOptionID)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrAttemptNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbiddenAttempt):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrAttemptAlreadyClosed):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrInvalidQuestionOrOpt):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to save attempt")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, saved_answer)
 }

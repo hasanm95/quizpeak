@@ -50,7 +50,7 @@ type Option struct {
 
 type CreateOptionRequest struct {
 	OptionText string `json:"option_text" validate:"required,min=1"`
-	IsCorrect  bool   `json:"is_correct" validate:"required"`
+	IsCorrect  *bool   `json:"is_correct" validate:"required"`
 }
 
 type ExamAttempt struct {
@@ -62,4 +62,14 @@ type ExamAttempt struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 	Status      string     `json:"status"`
 	Score       *int       `json:"score,omitempty"`
+}
+
+type SaveAnswerRequest struct {
+	SelectedOptionID int64 `json:"selected_option_id"`
+}
+
+type AttemptAnswer struct {
+	AttemptID  int64 `json:"attempt_id"`
+	QuestionID int64 `json:"question_id"`
+	OptionID   int64 `json:"option_id"`
 }

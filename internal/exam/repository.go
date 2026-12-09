@@ -21,6 +21,7 @@ type ExamRepositoryInterface interface {
 	UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
 	AddOption(ctx context.Context, option *Option) error
 	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
+	SaveAnswer(ctx context.Context,  student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -37,6 +38,11 @@ var (
 	ErrExamNotOpenedYet  = errors.New("exam has not opened yet")
 	ErrNotEnrolled       = errors.New("student is not enrolled in this course")
 	ErrExamAlreadySubmit = errors.New("exam attempt has already been submitted")
+	ErrAttemptNotFound     = errors.New("attempt not found")
+	ErrExamIsExpired = errors.New("exam is expired")
+	ErrForbiddenAttempt     = errors.New("attempt does not belong to this student")
+	ErrAttemptAlreadyClosed = errors.New("attempt is already submitted or expired")
+	ErrInvalidQuestionOrOpt = errors.New("invalid question or option does not belong to this question")
 )
 
 func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
@@ -215,4 +221,70 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 
 	// true = newly created (201 Created)
 	return &attempt, true, nil
+}
+
+func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error) {
+	// 1. Verify attempt ownership, status, expiration, AND that the question belongs to this exam
+	check_query := `
+		SELECT
+			ea.student_id,
+			ea.status,
+			ea.expires_at,
+			(q.id IS NOT NULL) AS question_belongs_to_exam
+		FROM exam_attempts ea
+		LEFT JOIN questions q ON q.id = $2 AND q.exam_id = ea.exam_id
+		WHERE ea.id = $1
+	`
+
+	var (
+		ownerID               int64
+		status                string
+		expiresAt             time.Time
+		questionBelongsToExam bool
+	)
+	
+	err := r.pool.QueryRow(ctx, check_query, attempt_id, question_id).Scan(&ownerID, &status, &expiresAt, &questionBelongsToExam)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows){
+			return nil, ErrAttemptNotFound
+		}
+		return nil, fmt.Errorf("failed to check attempt: %w", err)
+	}
+
+	if ownerID != student_id {
+		return nil, ErrForbiddenAttempt
+	}
+
+	if status != "in_progress" || time.Now().After(expiresAt) {
+		return nil, ErrAttemptAlreadyClosed
+	}
+
+	if !questionBelongsToExam {
+		return nil, ErrInvalidQuestionOrOpt
+	}
+
+	// 2. Upsert the answer
+	upsert_query := `
+		INSERT INTO attempt_answers (attempt_id, question_id, selected_option_id, updated_at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (attempt_id, question_id)
+		DO UPDATE SET selected_option_id = EXCLUDED.selected_option_id
+		RETURNING attempt_id, question_id, selected_option_id
+	`
+
+	var saved AttemptAnswer
+	err = r.pool.QueryRow(ctx, upsert_query, attempt_id, question_id, selected_option_id, time.Now()).Scan(
+		&saved.AttemptID,
+		&saved.QuestionID,
+		&saved.OptionID,
+	)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			// Composite foreign key rejected (option_id, question_id) mismatch
+			return nil, ErrInvalidQuestionOrOpt
+		}
+		return nil, fmt.Errorf("failed to save attempt answer: %w", err)
+	}
+
+	return &saved, nil
 }
