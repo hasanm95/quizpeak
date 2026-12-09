@@ -255,3 +255,26 @@ func (h *ExamHandler) GetActiveAttempt(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusOK, attemptData)
 }
+
+func (h *ExamHandler) SubmitAttempt(w http.ResponseWriter, r *http.Request) {
+	studentID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	attemptID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || attemptID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid attempt id")
+		return
+	}
+
+	_, err = h.svc.SubmitAttempt(r.Context(), studentID, attemptID)
+
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, "OK")
+}

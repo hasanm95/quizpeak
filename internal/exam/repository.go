@@ -23,6 +23,7 @@ type ExamRepositoryInterface interface {
 	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
 	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
+	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -424,4 +425,94 @@ func (r *ExamRepository) GetActiveAttempt(ctx context.Context, attemptID, studen
 	}
 
 	return res, nil
+}
+
+func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID int64) (*ExamAttempt, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// 1. Lock the attempt row and verify ownership & status
+	attemptQuery := `
+		SELECT 
+			exam_id,
+			student_id,
+			status,
+			expires_at
+		FROM exam_attempts
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	var (
+		examID    int64
+		ownerID   int64
+		status    string
+		expiresAt time.Time
+	)
+
+	err = tx.QueryRow(ctx, attemptQuery, attemptID).Scan(&examID, &ownerID, &status, &expiresAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrAttemptNotFound
+		}
+		return nil, fmt.Errorf("failed to check attempt: %w", err)
+	}
+
+	if ownerID != studentID {
+		return nil, ErrForbiddenAttempt
+	}
+
+	if status != "in_progress" {
+		return nil, ErrAttemptAlreadyClosed
+	}
+
+	// 2. Calculate total score across all questions in this exam for this attempt
+	scoreQuery := `
+		SELECT COALESCE(SUM(q.points), 0)
+		FROM questions q
+		INNER JOIN attempt_answers aa 
+			ON aa.question_id = q.id 
+			AND aa.attempt_id = $1
+		INNER JOIN options o 
+			ON o.id = aa.selected_option_id 
+			AND o.is_correct = true
+		WHERE q.exam_id = $2
+	`
+
+	var score int
+	if err := tx.QueryRow(ctx, scoreQuery, attemptID, examID).Scan(&score); err != nil {
+		return nil, fmt.Errorf("failed to calculate score: %w", err)
+	}
+
+	// 3. Mark attempt as submitted and save the score
+	submitQuery := `
+		UPDATE exam_attempts
+		SET submitted_at = now(), status = 'submitted', score = $1
+		WHERE id = $2
+		RETURNING id, exam_id, student_id, started_at, expires_at, submitted_at, status, score
+	`
+
+	var updated ExamAttempt
+	err = tx.QueryRow(ctx, submitQuery, score, attemptID).Scan(
+		&updated.ID,
+		&updated.ExamID,
+		&updated.StudentID,
+		&updated.StartedAt,
+		&updated.ExpiresAt,
+		&updated.SubmittedAt,
+		&updated.Status,
+		&updated.Score,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update submitted attempt: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit tx: %w", err)
+	}
+
+	return &updated, nil
 }

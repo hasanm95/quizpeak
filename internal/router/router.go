@@ -45,6 +45,7 @@ func NewRouter(h *handler.Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 			r.Post("/exams/{id}/start", h.Exam.StartExam)
 			r.Put("/attempts/{id}/answers/{questionId}", h.Exam.SaveAnswer)
 			r.Get("/attempts/{id}", h.Exam.GetActiveAttempt)
+			r.Post("/attempts/{id}/submit", h.Exam.SubmitAttempt)
 		})
 
 		// Teacher Routes
