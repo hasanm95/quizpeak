@@ -21,7 +21,7 @@ type ExamRepositoryInterface interface {
 	UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
 	AddOption(ctx context.Context, option *Option) error
 	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
-	SaveAnswer(ctx context.Context,  student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
+	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -31,15 +31,15 @@ func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
 }
 
 var (
-	ErrCourseNotFound   = errors.New("course not found")
-	ErrExamNotFound     = errors.New("exam not found")
-	ErrQuestionNotFound = errors.New("question not found")
-	ErrExamNotPublished  = errors.New("exam is not published")
-	ErrExamNotOpenedYet  = errors.New("exam has not opened yet")
-	ErrNotEnrolled       = errors.New("student is not enrolled in this course")
-	ErrExamAlreadySubmit = errors.New("exam attempt has already been submitted")
-	ErrAttemptNotFound     = errors.New("attempt not found")
-	ErrExamIsExpired = errors.New("exam is expired")
+	ErrCourseNotFound       = errors.New("course not found")
+	ErrExamNotFound         = errors.New("exam not found")
+	ErrQuestionNotFound     = errors.New("question not found")
+	ErrExamNotPublished     = errors.New("exam is not published")
+	ErrExamNotOpenedYet     = errors.New("exam has not opened yet")
+	ErrNotEnrolled          = errors.New("student is not enrolled in this course")
+	ErrExamAlreadySubmit    = errors.New("exam attempt has already been submitted")
+	ErrAttemptNotFound      = errors.New("attempt not found")
+	ErrExamIsExpired        = errors.New("exam is expired")
 	ErrForbiddenAttempt     = errors.New("attempt does not belong to this student")
 	ErrAttemptAlreadyClosed = errors.New("attempt is already submitted or expired")
 	ErrInvalidQuestionOrOpt = errors.New("invalid question or option does not belong to this question")
@@ -133,15 +133,15 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 		WHERE e.id = $1
 	`
 	var (
-		is_published bool
-		opens_at     time.Time
-		is_enrolled  bool
+		is_published       bool
+		opens_at           time.Time
+		is_enrolled        bool
 		time_limit_seconds int
 	)
 
 	err := r.pool.QueryRow(ctx, check_query, exam_id, student_id).Scan(&is_published, &opens_at, &time_limit_seconds, &is_enrolled)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows){
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, ErrExamNotFound
 		}
 		return nil, false, fmt.Errorf("failed to check exam eligibility: %w", err)
@@ -151,7 +151,7 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 		return nil, false, ErrExamNotPublished
 	}
 
-	if time.Now().Before(opens_at){
+	if time.Now().Before(opens_at) {
 		return nil, false, ErrExamNotOpenedYet
 	}
 
@@ -242,10 +242,10 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 		expiresAt             time.Time
 		questionBelongsToExam bool
 	)
-	
+
 	err := r.pool.QueryRow(ctx, check_query, attempt_id, question_id).Scan(&ownerID, &status, &expiresAt, &questionBelongsToExam)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows){
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrAttemptNotFound
 		}
 		return nil, fmt.Errorf("failed to check attempt: %w", err)

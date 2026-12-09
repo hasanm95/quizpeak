@@ -21,7 +21,7 @@ type CourseRepositoryInterface interface {
 	GetModuleByID(ctx context.Context, id int) (*Module, error)
 	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
 	GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error)
-	UpsertLessonProgress(ctx  context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
+	UpsertLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
 }
 
 func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
@@ -167,21 +167,21 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 	modules := make([]ModuleWithLessons, 0)
 	module_index_map := make(map[int64]int)
 	total_lessons := 0
-	completed_lessons := 0;
+	completed_lessons := 0
 
 	for rows.Next() {
 		var (
-			mod_id        int64
-			mod_title     string
+			mod_id         int64
+			mod_title      string
 			mod_sort_order int
-			lesson_id     *int64
-			lesson_title  *string
-			lesson_length *int
-			video_url     *string
-			content      *string
-			lesson_order  *int
-			last_seen     int
-			is_completed  bool
+			lesson_id      *int64
+			lesson_title   *string
+			lesson_length  *int
+			video_url      *string
+			content        *string
+			lesson_order   *int
+			last_seen      int
+			is_completed   bool
 		)
 
 		if err := rows.Scan(
@@ -203,9 +203,9 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 		idx, exists := module_index_map[mod_id]
 		if !exists {
 			modules = append(modules, ModuleWithLessons{
-				ID: mod_id,
-				CourseID: course_id,
-				Title: mod_title,
+				ID:        mod_id,
+				CourseID:  course_id,
+				Title:     mod_title,
 				SortOrder: mod_sort_order,
 				Lessons:   make([]LessonWithProgress, 0),
 			})
@@ -244,7 +244,7 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 	}, nil
 }
 
-func (r *CourseRepository) UpsertLessonProgress(ctx  context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
+func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
 	// 1. Verify the lesson exist and student is enrolled in course
 	access_query := `
 		SELECT (ce.student_id IS NOT NULL) AS is_enrolled FROM lessons l
