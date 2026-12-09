@@ -224,3 +224,34 @@ func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
 
 	httpx.JSON(w, http.StatusCreated, saved_answer)
 }
+
+func (h *ExamHandler) GetActiveAttempt(w http.ResponseWriter, r *http.Request) {
+	studentID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	attemptID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || attemptID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid attempt id")
+		return
+	}
+
+	attemptData, err := h.svc.GetActiveAttempt(r.Context(), attemptID, studentID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrAttemptNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbiddenAttempt):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrAttemptAlreadyClosed):
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to load active attempt")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, attemptData)
+}

@@ -22,6 +22,7 @@ type ExamRepositoryInterface interface {
 	AddOption(ctx context.Context, option *Option) error
 	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
 	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
+	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -287,4 +288,140 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 	}
 
 	return &saved, nil
+}
+
+func (r *ExamRepository) GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error) {
+	query := `
+		SELECT 
+			ea.id,
+			ea.exam_id,
+			ea.student_id,
+			ea.started_at,
+			ea.expires_at,
+			ea.status,
+			q.id,
+			q.title,
+			q.points,
+			q.sort_order,
+			o.id,
+			o.option_text,
+			aa.selected_option_id
+		FROM exam_attempts ea
+		LEFT JOIN questions q ON q.exam_id = ea.exam_id
+		LEFT JOIN options o ON o.question_id = q.id
+		LEFT JOIN attempt_answers aa ON aa.attempt_id = ea.id AND aa.question_id = q.id
+		WHERE ea.id = $1
+		ORDER BY q.sort_order ASC, q.id ASC, o.id ASC
+	`
+
+	rows, err := r.pool.Query(ctx, query, attemptID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query active attempt: %w", err)
+	}
+	defer rows.Close()
+
+	var (
+		res           *ActiveAttemptResponse
+		questionIndex = make(map[int64]int)
+		seenOptions   = make(map[int64]bool)
+		foundAnyRow   bool
+	)
+
+	for rows.Next() {
+		foundAnyRow = true
+
+		var (
+			attID            int64
+			examID           int64
+			ownerID          int64
+			startedAt        time.Time
+			expiresAt        time.Time
+			status           string
+			questionID       *int64
+			questionTitle    *string
+			questionPoints   *int64
+			questionOrder    *int
+			optionID         *int64
+			optionText       *string
+			selectedOptionID *int64
+		)
+
+		if err := rows.Scan(
+			&attID,
+			&examID,
+			&ownerID,
+			&startedAt,
+			&expiresAt,
+			&status,
+			&questionID,
+			&questionTitle,
+			&questionPoints,
+			&questionOrder,
+			&optionID,
+			&optionText,
+			&selectedOptionID,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan attempt row: %w", err)
+		}
+
+		// Initialize the top-level response on the first row and verify ownership/state
+		if res == nil {
+			if ownerID != studentID {
+				return nil, ErrForbiddenAttempt
+			}
+			if status != "in_progress" || time.Now().After(expiresAt) {
+				return nil, ErrAttemptAlreadyClosed
+			}
+
+			secondsLeft := int(time.Until(expiresAt).Seconds())
+			if secondsLeft < 0 {
+				secondsLeft = 0
+			}
+
+			res = &ActiveAttemptResponse{
+				AttemptID:   attID,
+				ExamID:      examID,
+				StartedAt:   startedAt,
+				ExpiresAt:   expiresAt,
+				SecondsLeft: secondsLeft,
+				Status:      status,
+				Questions:   make([]AttemptQuestionDTO, 0),
+			}
+		}
+
+		// Group questions and options
+		if questionID != nil {
+			qIdx, exists := questionIndex[*questionID]
+			if !exists {
+				res.Questions = append(res.Questions, AttemptQuestionDTO{
+					ID:               *questionID,
+					Title:            *questionTitle,
+					Points:           *questionPoints,
+					SortOrder:        *questionOrder,
+					SelectedOptionID: selectedOptionID,
+					Options:          make([]AttemptOptionDTO, 0),
+				})
+				qIdx = len(res.Questions) - 1
+				questionIndex[*questionID] = qIdx
+			}
+
+			if optionID != nil && !seenOptions[*optionID] {
+				seenOptions[*optionID] = true
+				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, AttemptOptionDTO{
+					ID:         *optionID,
+					OptionText: *optionText,
+				})
+			}
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating attempt rows: %w", err)
+	}
+
+	if !foundAnyRow {
+		return nil, ErrAttemptNotFound
+	}
+
+	return res, nil
 }

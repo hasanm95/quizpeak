@@ -73,3 +73,27 @@ type AttemptAnswer struct {
 	QuestionID int64 `json:"question_id"`
 	OptionID   int64 `json:"option_id"`
 }
+
+type AttemptOptionDTO struct {
+	ID         int64  `json:"id"`
+	OptionText string `json:"option_text"`
+}
+
+type AttemptQuestionDTO struct {
+	ID               int64              `json:"id"`
+	Title            string             `json:"title"`
+	Points           int64              `json:"points"`
+	SortOrder        int                `json:"sort_order"`
+	SelectedOptionID *int64             `json:"selected_option_id"`
+	Options          []AttemptOptionDTO `json:"options"`
+}
+
+type ActiveAttemptResponse struct {
+	AttemptID   int64                `json:"attempt_id"`
+	ExamID      int64                `json:"exam_id"`
+	StartedAt   time.Time            `json:"started_at"`
+	ExpiresAt   time.Time            `json:"expires_at"`
+	SecondsLeft int                  `json:"seconds_left"`
+	Status      string               `json:"status"`
+	Questions   []AttemptQuestionDTO `json:"questions"`
+}
