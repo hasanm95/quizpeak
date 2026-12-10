@@ -164,7 +164,7 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, 
 	}
 	defer rows.Close()
 
-	modules := make([]ModuleWithLessons, 0)
+	modules := make([]ModuleDetailResponse, 0)
 	moduleIndexMap := make(map[int64]int)
 	totalLessons := 0
 	completedLessons := 0
@@ -202,12 +202,12 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, 
 
 		idx, exists := moduleIndexMap[moduleID]
 		if !exists {
-			modules = append(modules, ModuleWithLessons{
+			modules = append(modules, ModuleDetailResponse{
 				ID:        moduleID,
 				CourseID:  courseID,
 				Title:     moduleTitle,
 				SortOrder: moduleSortOrder,
-				Lessons:   make([]LessonWithProgress, 0),
+				Lessons:   make([]LessonDetailResponse, 0),
 			})
 			idx = len(modules) - 1
 			moduleIndexMap[moduleID] = idx
@@ -218,7 +218,7 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, 
 			if isCompleted {
 				completedLessons++
 			}
-			modules[idx].Lessons = append(modules[idx].Lessons, LessonWithProgress{
+			modules[idx].Lessons = append(modules[idx].Lessons, LessonDetailResponse{
 				ID:          *lessonID,
 				ModuleID:    moduleID,
 				Title:       *lessonTitle,
@@ -237,7 +237,7 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, 
 	}
 
 	return &CourseDetailResponse{
-		Course:           course,
+		Course:           course.ToResponse(),
 		TotalLessons:     totalLessons,
 		CompletedLessons: completedLessons,
 		Modules:          modules,

@@ -58,7 +58,7 @@ func (h *ExamHandler) CreateExam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, exam)
+	httpx.JSON(w, http.StatusCreated, exam.ToResponse())
 }
 
 func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, question)
+	httpx.JSON(w, http.StatusCreated, question.ToResponse())
 }
 
 func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +111,7 @@ func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, updatedExam)
+	httpx.JSON(w, http.StatusOK, updatedExam.ToResponse())
 }
 
 func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +136,7 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, option)
+	httpx.JSON(w, http.StatusCreated, option.ToResponse())
 }
 
 func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +173,7 @@ func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 
-	httpx.JSON(w, status, attempt)
+	httpx.JSON(w, status, attempt.ToResponse())
 }
 
 func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +219,7 @@ func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, savedAnswer)
+	httpx.JSON(w, http.StatusCreated, savedAnswer.ToResponse())
 }
 
 func (h *ExamHandler) GetActiveAttempt(w http.ResponseWriter, r *http.Request) {

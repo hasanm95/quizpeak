@@ -29,7 +29,7 @@ type ExamServiceInterface interface {
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
 	SubmitAttempt(ctx context.Context, studentID, attemptID int64) (*ExamAttempt, error)
 	GetAttemptResult(ctx context.Context, attemptID, studentID int64) (*AttemptResultResponse, error)
-	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
+	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummaryResponse, error)
 	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error)
 }
 
@@ -120,7 +120,7 @@ func (s *ExamService) GetAttemptResult(ctx context.Context, attemptID, studentID
 	return s.repo.GetAttemptResult(ctx, attemptID, studentID)
 }
 
-func (s *ExamService) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error) {
+func (s *ExamService) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummaryResponse, error) {
 	return s.repo.GetStudentAttempts(ctx, studentID)
 }
 

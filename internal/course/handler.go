@@ -31,7 +31,7 @@ func (h *CourseHandler) CreateCourse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, course)
+	httpx.JSON(w, http.StatusCreated, course.ToResponse())
 }
 
 func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +57,7 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, module)
+	httpx.JSON(w, http.StatusCreated, module.ToResponse())
 }
 
 func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +84,7 @@ func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, lesson)
+	httpx.JSON(w, http.StatusCreated, lesson.ToResponse())
 }
 
 func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +99,12 @@ func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, courses)
+	responses := make([]CourseResponse, 0, len(courses))
+	for i := range courses {
+		responses = append(responses, courses[i].ToResponse())
+	}
+
+	httpx.JSON(w, http.StatusOK, responses)
 }
 
 func (h *CourseHandler) GetCourseDetail(w http.ResponseWriter, r *http.Request) {
@@ -163,5 +168,5 @@ func (h *CourseHandler) UpdateLessonProgress(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, progress)
+	httpx.JSON(w, http.StatusOK, progress.ToResponse())
 }

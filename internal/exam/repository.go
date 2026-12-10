@@ -25,7 +25,7 @@ type ExamRepositoryInterface interface {
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
 	SubmitAttempt(ctx context.Context, studentID, attemptID int64) (*ExamAttempt, error)
 	GetAttemptResult(ctx context.Context, attemptID, studentID int64) (*AttemptResultResponse, error)
-	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
+	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummaryResponse, error)
 	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error)
 }
 
@@ -391,7 +391,7 @@ func (r *ExamRepository) GetActiveAttempt(ctx context.Context, attemptID, studen
 				ExpiresAt:   expiresAt,
 				SecondsLeft: secondsLeft,
 				Status:      status,
-				Questions:   make([]AttemptQuestionDTO, 0),
+				Questions:   make([]AttemptQuestionResponse, 0),
 			}
 		}
 
@@ -399,13 +399,13 @@ func (r *ExamRepository) GetActiveAttempt(ctx context.Context, attemptID, studen
 		if questionID != nil {
 			qIdx, exists := questionIndex[*questionID]
 			if !exists {
-				res.Questions = append(res.Questions, AttemptQuestionDTO{
+				res.Questions = append(res.Questions, AttemptQuestionResponse{
 					ID:               *questionID,
 					Title:            *questionTitle,
 					Points:           *questionPoints,
 					SortOrder:        *questionOrder,
 					SelectedOptionID: selectedOptionID,
-					Options:          make([]AttemptOptionDTO, 0),
+					Options:          make([]AttemptOptionResponse, 0),
 				})
 				qIdx = len(res.Questions) - 1
 				questionIndex[*questionID] = qIdx
@@ -413,7 +413,7 @@ func (r *ExamRepository) GetActiveAttempt(ctx context.Context, attemptID, studen
 
 			if optionID != nil && !seenOptions[*optionID] {
 				seenOptions[*optionID] = true
-				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, AttemptOptionDTO{
+				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, AttemptOptionResponse{
 					ID:         *optionID,
 					OptionText: *optionText,
 				})
@@ -622,7 +622,7 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 				StartedAt:   startedAt,
 				SubmittedAt: *submittedAt,
 				Score:       *score,
-				Questions:   make([]ResultQuestionDTO, 0),
+				Questions:   make([]ResultQuestionResponse, 0),
 			}
 		}
 
@@ -630,14 +630,14 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 			qIdx, exists := questionIndex[*questionID]
 			if !exists {
 				res.TotalPoints += *questionPoints
-				res.Questions = append(res.Questions, ResultQuestionDTO{
+				res.Questions = append(res.Questions, ResultQuestionResponse{
 					ID:               *questionID,
 					Title:            *questionTitle,
 					Points:           *questionPoints,
 					SortOrder:        *questionOrder,
 					SelectedOptionID: selectedOptionID,
 					EarnedPoints:     0,
-					Options:          make([]ResultOptionDTO, 0),
+					Options:          make([]ResultOptionResponse, 0),
 				})
 				qIdx = len(res.Questions) - 1
 				questionIndex[*questionID] = qIdx
@@ -645,7 +645,7 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 
 			if optionID != nil && !seenOptions[*optionID] {
 				seenOptions[*optionID] = true
-				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, ResultOptionDTO{
+				res.Questions[qIdx].Options = append(res.Questions[qIdx].Options, ResultOptionResponse{
 					ID:         *optionID,
 					OptionText: *optionText,
 					IsCorrect:  *optionIsCorrect,
@@ -670,7 +670,7 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 	return res, nil
 }
 
-func (r *ExamRepository) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error) {
+func (r *ExamRepository) GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummaryResponse, error) {
 	query := `
 		SELECT 
 			ea.id,
@@ -696,9 +696,9 @@ func (r *ExamRepository) GetStudentAttempts(ctx context.Context, studentID int64
 	}
 	defer rows.Close()
 
-	attempts := make([]StudentAttemptSummary, 0)
+	attempts := make([]StudentAttemptSummaryResponse, 0)
 	for rows.Next() {
-		var item StudentAttemptSummary
+		var item StudentAttemptSummaryResponse
 		if err := rows.Scan(
 			&item.AttemptID,
 			&item.ExamID,
@@ -771,9 +771,9 @@ func (r *ExamRepository) GetExamResultsForTeacher(ctx context.Context, examID, t
 	}
 	defer rows.Close()
 
-	results := make([]StudentExamResultRow, 0)
+	results := make([]StudentExamResultResponse, 0)
 	for rows.Next() {
-		var row StudentExamResultRow
+		var row StudentExamResultResponse
 		if err := rows.Scan(
 			&row.AttemptID,
 			&row.StudentID,

@@ -31,7 +31,7 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, user)
+	httpx.JSON(w, http.StatusCreated, user.ToResponse())
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
