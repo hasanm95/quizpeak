@@ -10,7 +10,7 @@ type CourseService struct {
 }
 
 type CourseServiceInterface interface {
-	CreateCourse(ctx context.Context, title string) (*Course, error)
+	CreateCourse(ctx context.Context, title string, createdBy int64) (*Course, error)
 	CreateModule(ctx context.Context, courseID int64, title string, sortOrder int) (*Module, error)
 	CreateLesson(ctx context.Context, title string, length int, videoURL string, content string, moduleID int64, sortOrder int) (*Lesson, error)
 	GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error)
@@ -24,11 +24,12 @@ func NewCourseService(repo CourseRepositoryInterface) *CourseService {
 	}
 }
 
-func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course, error) {
+func (s *CourseService) CreateCourse(ctx context.Context, title string, createdBy int64) (*Course, error) {
 	title = strings.TrimSpace(title)
 
 	course := &Course{
-		Title: title,
+		Title:     title,
+		CreatedBy: &createdBy,
 	}
 
 	err := s.repo.CreateCourse(ctx, course)

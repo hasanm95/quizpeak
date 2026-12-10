@@ -1,8 +1,13 @@
 package course
 
+import "time"
+
 type Course struct {
-	ID    int64
-	Title string
+	ID        int64
+	Title     string
+	CreatedBy *int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Module struct {
@@ -10,6 +15,8 @@ type Module struct {
 	Title     string
 	CourseID  int64
 	SortOrder int
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Lesson struct {
@@ -20,6 +27,8 @@ type Lesson struct {
 	Content   string
 	ModuleID  int64
 	SortOrder int
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type LessonProgress struct {

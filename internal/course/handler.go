@@ -25,7 +25,13 @@ func (h *CourseHandler) CreateCourse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	course, err := h.svc.CreateCourse(r.Context(), req.Title)
+	teacherID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	course, err := h.svc.CreateCourse(r.Context(), req.Title, teacherID)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "failed to create course")
 		return

@@ -30,9 +30,9 @@ var (
 )
 
 func (r *AuthRepository) CreateUser(ctx context.Context, user *User) error {
-	query := `INSERT INTO users (email, password_hash) VALUES($1, $2) RETURNING id`
+	query := `INSERT INTO users (email, password_hash) VALUES($1, $2) RETURNING id, created_at, updated_at`
 
-	err := r.pool.QueryRow(ctx, query, user.Email, user.PasswordHash).Scan(&user.ID)
+	err := r.pool.QueryRow(ctx, query, user.Email, user.PasswordHash).Scan(&user.ID, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		// 23505 is PostgreSQL's unique_violation error code
@@ -46,7 +46,7 @@ func (r *AuthRepository) CreateUser(ctx context.Context, user *User) error {
 }
 
 func (r *AuthRepository) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	query := `SELECT id, email, password_hash, role FROM users WHERE email = $1`
+	query := `SELECT id, email, password_hash, role, created_at, updated_at FROM users WHERE email = $1`
 
 	var user User
 	err := r.pool.QueryRow(ctx, query, email).Scan(
@@ -54,6 +54,8 @@ func (r *AuthRepository) GetUserByEmail(ctx context.Context, email string) (*Use
 		&user.Email,
 		&user.PasswordHash,
 		&user.Role,
+		&user.CreatedAt,
+		&user.UpdatedAt,
 	)
 
 	if err != nil {

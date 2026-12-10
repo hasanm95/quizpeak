@@ -38,32 +38,35 @@ var (
 )
 
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
-	query := `INSERT INTO courses (title) VALUES($1) RETURNING id`
-	err := r.pool.QueryRow(ctx, query, course.Title).Scan(&course.ID)
+	query := `INSERT INTO courses (title, created_by) VALUES($1, $2) RETURNING id, created_at, updated_at`
+	err := r.pool.QueryRow(ctx, query, course.Title, course.CreatedBy).Scan(&course.ID, &course.CreatedAt, &course.UpdatedAt)
 	return err
 }
 
 func (r *CourseRepository) CreateModule(ctx context.Context, module *Module) error {
-	query := `INSERT INTO modules (title, course_id, sort_order) VALUES($1,$2,$3) RETURNING id`
-	err := r.pool.QueryRow(ctx, query, module.Title, module.CourseID, module.SortOrder).Scan(&module.ID)
+	query := `INSERT INTO modules (title, course_id, sort_order) VALUES($1,$2,$3) RETURNING id, created_at, updated_at`
+	err := r.pool.QueryRow(ctx, query, module.Title, module.CourseID, module.SortOrder).Scan(&module.ID, &module.CreatedAt, &module.UpdatedAt)
 
 	return err
 }
 
 func (r *CourseRepository) CreateLesson(ctx context.Context, lesson *Lesson) error {
-	query := `INSERT INTO lessons (title, length, video_url, content, module_id, sort_order) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`
-	err := r.pool.QueryRow(ctx, query, lesson.Title, lesson.Length, lesson.VideoURL, lesson.Content, lesson.ModuleID, lesson.SortOrder).Scan(&lesson.ID)
+	query := `INSERT INTO lessons (title, length, video_url, content, module_id, sort_order) VALUES($1,$2,$3,$4,$5,$6) RETURNING id, created_at, updated_at`
+	err := r.pool.QueryRow(ctx, query, lesson.Title, lesson.Length, lesson.VideoURL, lesson.Content, lesson.ModuleID, lesson.SortOrder).Scan(&lesson.ID, &lesson.CreatedAt, &lesson.UpdatedAt)
 
 	return err
 }
 
 func (r *CourseRepository) GetCourseByID(ctx context.Context, courseID int64) (*Course, error) {
-	query := `SELECT id, title FROM courses WHERE id = $1`
+	query := `SELECT id, title, created_by, created_at, updated_at FROM courses WHERE id = $1`
 
 	var course Course
 	err := r.pool.QueryRow(ctx, query, courseID).Scan(
 		&course.ID,
 		&course.Title,
+		&course.CreatedBy,
+		&course.CreatedAt,
+		&course.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -75,7 +78,7 @@ func (r *CourseRepository) GetCourseByID(ctx context.Context, courseID int64) (*
 }
 
 func (r *CourseRepository) GetModuleByID(ctx context.Context, moduleID int64) (*Module, error) {
-	query := `SELECT id, title, course_id, sort_order FROM modules WHERE id = $1`
+	query := `SELECT id, title, course_id, sort_order, created_at, updated_at FROM modules WHERE id = $1`
 
 	var module Module
 	err := r.pool.QueryRow(ctx, query, moduleID).Scan(
@@ -83,6 +86,8 @@ func (r *CourseRepository) GetModuleByID(ctx context.Context, moduleID int64) (*
 		&module.Title,
 		&module.CourseID,
 		&module.SortOrder,
+		&module.CreatedAt,
+		&module.UpdatedAt,
 	)
 
 	if err != nil {
@@ -95,7 +100,7 @@ func (r *CourseRepository) GetModuleByID(ctx context.Context, moduleID int64) (*
 }
 
 func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error) {
-	query := `SELECT c.id, c.title FROM courses c INNER JOIN course_enrollments e ON e.course_id = c.id WHERE e.student_id = $1 ORDER BY e.created_at DESC`
+	query := `SELECT c.id, c.title, c.created_by, c.created_at, c.updated_at FROM courses c INNER JOIN course_enrollments e ON e.course_id = c.id WHERE e.student_id = $1 ORDER BY e.created_at DESC`
 
 	rows, err := r.pool.Query(ctx, query, studentID)
 	if err != nil {
@@ -106,7 +111,7 @@ func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, studentID int
 	courses := make([]Course, 0)
 	for rows.Next() {
 		var course Course
-		if err := rows.Scan(&course.ID, &course.Title); err != nil {
+		if err := rows.Scan(&course.ID, &course.Title, &course.CreatedBy, &course.CreatedAt, &course.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan course: %w", err)
 		}
 		courses = append(courses, course)
@@ -117,13 +122,16 @@ func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, studentID int
 
 func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error) {
 	// 1. Fetch courses and verify student enrollment
-	courseQuery := `SELECT c.id, c.title, (ce.student_id IS NOT NULL) AS is_enrolled FROM courses c LEFT JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = $2 WHERE c.id = $1`
+	courseQuery := `SELECT c.id, c.title, c.created_by, c.created_at, c.updated_at, (ce.student_id IS NOT NULL) AS is_enrolled FROM courses c LEFT JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = $2 WHERE c.id = $1`
 
 	var course Course
 	var isEnrolled bool
 	err := r.pool.QueryRow(ctx, courseQuery, courseID, studentID).Scan(
 		&course.ID,
 		&course.Title,
+		&course.CreatedBy,
+		&course.CreatedAt,
+		&course.UpdatedAt,
 		&isEnrolled,
 	)
 	if err != nil {

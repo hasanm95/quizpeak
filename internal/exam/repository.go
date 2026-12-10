@@ -65,9 +65,9 @@ func (r *ExamRepository) CreateExam(ctx context.Context, exam *Exam) error {
 }
 
 func (r *ExamRepository) AddQuestion(ctx context.Context, question *Question) error {
-	query := `INSERT INTO questions(exam_id, title, points, sort_order) VALUES($1, $2, $3, $4) RETURNING id`
+	query := `INSERT INTO questions(exam_id, title, points, sort_order) VALUES($1, $2, $3, $4) RETURNING id, created_at, updated_at`
 
-	err := r.pool.QueryRow(ctx, query, question.ExamID, question.Title, question.Points, question.SortOrder).Scan(&question.ID)
+	err := r.pool.QueryRow(ctx, query, question.ExamID, question.Title, question.Points, question.SortOrder).Scan(&question.ID, &question.CreatedAt, &question.UpdatedAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return ErrExamNotFound
@@ -106,7 +106,7 @@ func (r *ExamRepository) AddOption(ctx context.Context, option *Option) error {
 	query := `
 		INSERT INTO options (question_id, option_text, is_correct)
 		VALUES ($1, $2, $3)
-		RETURNING id
+		RETURNING id, created_at, updated_at
 	`
 
 	err := r.pool.QueryRow(
@@ -115,7 +115,7 @@ func (r *ExamRepository) AddOption(ctx context.Context, option *Option) error {
 		option.QuestionID,
 		option.OptionText,
 		option.IsCorrect,
-	).Scan(&option.ID)
+	).Scan(&option.ID, &option.CreatedAt, &option.UpdatedAt)
 
 	if err != nil {
 		var pgErr *pgconn.PgError

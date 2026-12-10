@@ -20,6 +20,8 @@ type Question struct {
 	Title     string
 	Points    int64
 	SortOrder int
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Option struct {
@@ -27,6 +29,8 @@ type Option struct {
 	QuestionID int64
 	OptionText string
 	IsCorrect  bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type ExamAttempt struct {
