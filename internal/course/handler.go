@@ -41,14 +41,13 @@ func (h *CourseHandler) CreateModule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	courseId, err := strconv.Atoi(idStr)
-	if err != nil {
+	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || courseID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid course id")
 		return
 	}
 
-	module, err := h.svc.CreateModule(r.Context(), courseId, req.Title, req.SortOrder)
+	module, err := h.svc.CreateModule(r.Context(), courseID, req.Title, req.SortOrder)
 	if err != nil {
 		if errors.Is(err, ErrCourseNotFound) {
 			httpx.Error(w, http.StatusBadRequest, err.Error())
@@ -68,14 +67,13 @@ func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	moduleId, err := strconv.Atoi(idStr)
-	if err != nil {
+	moduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || moduleID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid module id")
 		return
 	}
 
-	lesson, err := h.svc.CreateLesson(r.Context(), req.Title, req.Length, req.VideoURL, req.Content, moduleId, req.SortOrder)
+	lesson, err := h.svc.CreateLesson(r.Context(), req.Title, req.Length, req.VideoURL, req.Content, moduleID, req.SortOrder)
 
 	if err != nil {
 		if errors.Is(err, ErrModuleNotFound) {
@@ -90,12 +88,12 @@ func (h *CourseHandler) CreateLesson(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Request) {
-	student_id, ok := middleware.UserIDFromContext(r.Context())
+	studentID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	courses, err := h.svc.GetEnrolledCourses(r.Context(), student_id)
+	courses, err := h.svc.GetEnrolledCourses(r.Context(), studentID)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "failed to fetch enrolled courses")
 		return
@@ -105,19 +103,19 @@ func (h *CourseHandler) GetEnrolledCourses(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *CourseHandler) GetCourseDetail(w http.ResponseWriter, r *http.Request) {
-	student_id, ok := middleware.UserIDFromContext(r.Context())
+	studentID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	course_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || course_id <= 0 {
+	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || courseID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid course id")
 		return
 	}
 
-	detail, err := h.svc.GetCourseWithProgress(r.Context(), course_id, student_id)
+	detail, err := h.svc.GetCourseWithProgress(r.Context(), courseID, studentID)
 
 	if err != nil {
 		switch {
@@ -135,14 +133,14 @@ func (h *CourseHandler) GetCourseDetail(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *CourseHandler) UpdateLessonProgress(w http.ResponseWriter, r *http.Request) {
-	student_id, ok := middleware.UserIDFromContext(r.Context())
+	studentID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	lesson_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || lesson_id <= 0 {
+	lessonID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || lessonID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid lesson id")
 		return
 	}
@@ -152,7 +150,7 @@ func (h *CourseHandler) UpdateLessonProgress(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	progress, err := h.svc.UpdateLessonProgress(r.Context(), student_id, lesson_id, *req.LastSeen, *req.IsCompleted)
+	progress, err := h.svc.UpdateLessonProgress(r.Context(), studentID, lessonID, *req.LastSeen, *req.IsCompleted)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrLessonNotFound):

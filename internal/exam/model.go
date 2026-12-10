@@ -33,7 +33,7 @@ type Question struct {
 
 type AddQuestionRequest struct {
 	Title     string `json:"title" validate:"required"`
-	Points    int64  `json:"Points" validate:"required,min=1,max=10"`
+	Points    int64  `json:"points" validate:"required,min=1,max=10"`
 	SortOrder int    `json:"sort_order"`
 }
 
@@ -148,7 +148,6 @@ type StudentExamResultRow struct {
 	Status       string     `json:"status"`
 	Score        *int       `json:"score,omitempty"`
 }
-
 
 type TeacherExamResultsResponse struct {
 	ExamID      int64                  `json:"exam_id"`

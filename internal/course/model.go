@@ -1,7 +1,7 @@
 package course
 
 type Course struct {
-	ID    int    `json:"id"`
+	ID    int64  `json:"id"`
 	Title string `json:"title"`
 }
 
@@ -10,9 +10,9 @@ type CreateCourseRequest struct {
 }
 
 type Module struct {
-	ID        int    `json:"id"`
+	ID        int64  `json:"id"`
 	Title     string `json:"title"`
-	CourseID  int    `json:"course_id"`
+	CourseID  int64  `json:"course_id"`
 	SortOrder int    `json:"sort_order"`
 }
 
@@ -22,12 +22,12 @@ type CreateModuleRequest struct {
 }
 
 type Lesson struct {
-	ID        int    `json:"id"`
+	ID        int64  `json:"id"`
 	Title     string `json:"title"`
 	Length    int    `json:"length"`
 	VideoURL  string `json:"video_url"`
 	Content   string `json:"content"`
-	ModuleID  int    `json:"module_id"`
+	ModuleID  int64  `json:"module_id"`
 	SortOrder int    `json:"sort_order"`
 }
 

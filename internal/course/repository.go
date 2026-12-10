@@ -17,11 +17,11 @@ type CourseRepositoryInterface interface {
 	CreateCourse(ctx context.Context, course *Course) error
 	CreateModule(ctx context.Context, module *Module) error
 	CreateLesson(ctx context.Context, lesson *Lesson) error
-	GetCourseByID(ctx context.Context, id int) (*Course, error)
-	GetModuleByID(ctx context.Context, id int) (*Module, error)
-	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
-	GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error)
-	UpsertLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
+	GetCourseByID(ctx context.Context, courseID int64) (*Course, error)
+	GetModuleByID(ctx context.Context, moduleID int64) (*Module, error)
+	GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error)
+	GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error)
+	UpsertLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error)
 }
 
 func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
@@ -57,11 +57,11 @@ func (r *CourseRepository) CreateLesson(ctx context.Context, lesson *Lesson) err
 	return err
 }
 
-func (r *CourseRepository) GetCourseByID(ctx context.Context, id int) (*Course, error) {
+func (r *CourseRepository) GetCourseByID(ctx context.Context, courseID int64) (*Course, error) {
 	query := `SELECT id, title FROM courses WHERE id = $1`
 
 	var course Course
-	err := r.pool.QueryRow(ctx, query, id).Scan(
+	err := r.pool.QueryRow(ctx, query, courseID).Scan(
 		&course.ID,
 		&course.Title,
 	)
@@ -74,11 +74,11 @@ func (r *CourseRepository) GetCourseByID(ctx context.Context, id int) (*Course, 
 	return &course, err
 }
 
-func (r *CourseRepository) GetModuleByID(ctx context.Context, id int) (*Module, error) {
+func (r *CourseRepository) GetModuleByID(ctx context.Context, moduleID int64) (*Module, error) {
 	query := `SELECT id, title, course_id, sort_order FROM modules WHERE id = $1`
 
 	var module Module
-	err := r.pool.QueryRow(ctx, query, id).Scan(
+	err := r.pool.QueryRow(ctx, query, moduleID).Scan(
 		&module.ID,
 		&module.Title,
 		&module.CourseID,
@@ -94,10 +94,10 @@ func (r *CourseRepository) GetModuleByID(ctx context.Context, id int) (*Module, 
 	return &module, err
 }
 
-func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error) {
+func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error) {
 	query := `SELECT c.id, c.title FROM courses c INNER JOIN course_enrollments e ON e.course_id = c.id WHERE e.student_id = $1 ORDER BY e.created_at DESC`
 
-	rows, err := r.pool.Query(ctx, query, student_id)
+	rows, err := r.pool.Query(ctx, query, studentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query enrolled courses: %w", err)
 	}
@@ -105,26 +105,26 @@ func (r *CourseRepository) GetEnrolledCourses(ctx context.Context, student_id in
 
 	courses := make([]Course, 0)
 	for rows.Next() {
-		var c Course
-		if err := rows.Scan(&c.ID, &c.Title); err != nil {
+		var course Course
+		if err := rows.Scan(&course.ID, &course.Title); err != nil {
 			return nil, fmt.Errorf("failed to scan course: %w", err)
 		}
-		courses = append(courses, c)
+		courses = append(courses, course)
 	}
 
 	return courses, rows.Err()
 }
 
-func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error) {
+func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error) {
 	// 1. Fetch courses and verify student enrollment
-	course_query := `SELECT c.id, c.title, (ce.student_id IS NOT NULL) AS is_enrolled FROM courses c LEFT JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = $2 WHERE c.id = $1`
+	courseQuery := `SELECT c.id, c.title, (ce.student_id IS NOT NULL) AS is_enrolled FROM courses c LEFT JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = $2 WHERE c.id = $1`
 
-	var c Course
-	var is_enrolled bool
-	err := r.pool.QueryRow(ctx, course_query, course_id, student_id).Scan(
-		&c.ID,
-		&c.Title,
-		&is_enrolled,
+	var course Course
+	var isEnrolled bool
+	err := r.pool.QueryRow(ctx, courseQuery, courseID, studentID).Scan(
+		&course.ID,
+		&course.Title,
+		&isEnrolled,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -133,12 +133,12 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 		return nil, fmt.Errorf("failed to get course: %w", err)
 	}
 
-	if !is_enrolled {
+	if !isEnrolled {
 		return nil, ErrNotEnrolled
 	}
 
 	// 2. Fetch modules, lessons, and student's lesson_progress
-	curriculum_query := `
+	curriculumQuery := `
 		SELECT
 			m.id,
 			m.title,
@@ -158,76 +158,76 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 		ORDER BY m.sort_order ASC, m.id ASC, l.sort_order ASC, l.id ASC
 	`
 
-	rows, err := r.pool.Query(ctx, curriculum_query, course_id)
+	rows, err := r.pool.Query(ctx, curriculumQuery, courseID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query course curriculum: %w", err)
 	}
 	defer rows.Close()
 
 	modules := make([]ModuleWithLessons, 0)
-	module_index_map := make(map[int64]int)
-	total_lessons := 0
-	completed_lessons := 0
+	moduleIndexMap := make(map[int64]int)
+	totalLessons := 0
+	completedLessons := 0
 
 	for rows.Next() {
 		var (
-			mod_id         int64
-			mod_title      string
-			mod_sort_order int
-			lesson_id      *int64
-			lesson_title   *string
-			lesson_length  *int
-			video_url      *string
-			content        *string
-			lesson_order   *int
-			last_seen      int
-			is_completed   bool
+			moduleID        int64
+			moduleTitle     string
+			moduleSortOrder int
+			lessonID        *int64
+			lessonTitle     *string
+			lessonLength    *int
+			videoURL        *string
+			content         *string
+			lessonSortOrder *int
+			lastSeen        int
+			isCompleted     bool
 		)
 
 		if err := rows.Scan(
-			&mod_id,
-			&mod_title,
-			&mod_sort_order,
-			&lesson_id,
-			&lesson_title,
-			&lesson_length,
-			&video_url,
+			&moduleID,
+			&moduleTitle,
+			&moduleSortOrder,
+			&lessonID,
+			&lessonTitle,
+			&lessonLength,
+			&videoURL,
 			&content,
-			&lesson_order,
-			&last_seen,
-			&is_completed,
+			&lessonSortOrder,
+			&lastSeen,
+			&isCompleted,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan curriculum row: %w", err)
 		}
 
-		idx, exists := module_index_map[mod_id]
+		idx, exists := moduleIndexMap[moduleID]
 		if !exists {
 			modules = append(modules, ModuleWithLessons{
-				ID:        mod_id,
-				CourseID:  course_id,
-				Title:     mod_title,
-				SortOrder: mod_sort_order,
+				ID:        moduleID,
+				CourseID:  courseID,
+				Title:     moduleTitle,
+				SortOrder: moduleSortOrder,
 				Lessons:   make([]LessonWithProgress, 0),
 			})
 			idx = len(modules) - 1
-			module_index_map[mod_id] = idx
+			moduleIndexMap[moduleID] = idx
 		}
 
-		if lesson_id != nil {
-			total_lessons++
-			if is_completed {
-				completed_lessons++
+		if lessonID != nil {
+			totalLessons++
+			if isCompleted {
+				completedLessons++
 			}
 			modules[idx].Lessons = append(modules[idx].Lessons, LessonWithProgress{
-				ID:          *lesson_id,
-				ModuleID:    mod_id,
-				Title:       *lesson_title,
-				Length:      *lesson_length,
-				VideoURL:    video_url,
+				ID:          *lessonID,
+				ModuleID:    moduleID,
+				Title:       *lessonTitle,
+				Length:      *lessonLength,
+				VideoURL:    videoURL,
 				Content:     content,
-				SortOrder:   *lesson_order,
-				LastSeen:    last_seen,
-				IsCompleted: is_completed,
+				SortOrder:   *lessonSortOrder,
+				LastSeen:    lastSeen,
+				IsCompleted: isCompleted,
 			})
 		}
 	}
@@ -237,16 +237,16 @@ func (r *CourseRepository) GetCourseWithProgress(ctx context.Context, course_id,
 	}
 
 	return &CourseDetailResponse{
-		Course:           c,
-		TotalLessons:     total_lessons,
-		CompletedLessons: completed_lessons,
+		Course:           course,
+		TotalLessons:     totalLessons,
+		CompletedLessons: completedLessons,
 		Modules:          modules,
 	}, nil
 }
 
-func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
+func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error) {
 	// 1. Verify the lesson exist and student is enrolled in course
-	access_query := `
+	accessQuery := `
 		SELECT (ce.student_id IS NOT NULL) AS is_enrolled FROM lessons l
 		INNER JOIN modules m ON m.id = l.module_id
 		LEFT JOIN course_enrollments ce ON ce.course_id = m.course_id AND ce.student_id = $2
@@ -254,7 +254,7 @@ func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, user_id, le
 	`
 
 	var isEnrolled bool
-	err := r.pool.QueryRow(ctx, access_query, lesson_id, user_id).Scan(&isEnrolled)
+	err := r.pool.QueryRow(ctx, accessQuery, lessonID, userID).Scan(&isEnrolled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrLessonNotFound
@@ -267,7 +267,7 @@ func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, user_id, le
 	}
 
 	// 2. Upsert progress
-	upsert_query := `
+	upsertQuery := `
 		INSERT INTO lesson_progress (user_id, lesson_id, last_seen, is_completed)
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (user_id, lesson_id)
@@ -277,7 +277,7 @@ func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, user_id, le
 		RETURNING user_id, lesson_id, last_seen, is_completed
 	`
 	var progress LessonProgress
-	err = r.pool.QueryRow(ctx, upsert_query, user_id, lesson_id, last_seen, is_completed).Scan(
+	err = r.pool.QueryRow(ctx, upsertQuery, userID, lessonID, lastSeen, isCompleted).Scan(
 		&progress.UserID,
 		&progress.LessonID,
 		&progress.LastSeen,

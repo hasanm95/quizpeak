@@ -18,15 +18,15 @@ type ExamRepository struct {
 type ExamRepositoryInterface interface {
 	CreateExam(ctx context.Context, exam *Exam) error
 	AddQuestion(ctx context.Context, question *Question) error
-	UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error)
+	UpdateExamPublishStatus(ctx context.Context, examID int64, isPublished bool) (*Exam, error)
 	AddOption(ctx context.Context, option *Option) error
-	StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error)
-	SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error)
+	StartExam(ctx context.Context, studentID, examID int64) (*ExamAttempt, bool, error)
+	SaveAnswer(ctx context.Context, studentID, attemptID, questionID, selectedOptionID int64) (*AttemptAnswer, error)
 	GetActiveAttempt(ctx context.Context, attemptID, studentID int64) (*ActiveAttemptResponse, error)
-	SubmitAttempt(ctx context.Context, student_id, attempt_id int64) (*ExamAttempt, error)
-	GetAttemptResult(ctx context.Context, student_id, attempt_id int64) (*AttemptResultResponse, error)
+	SubmitAttempt(ctx context.Context, studentID, attemptID int64) (*ExamAttempt, error)
+	GetAttemptResult(ctx context.Context, attemptID, studentID int64) (*AttemptResultResponse, error)
 	GetStudentAttempts(ctx context.Context, studentID int64) ([]StudentAttemptSummary, error)
-	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error) 
+	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error)
 }
 
 func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
@@ -76,20 +76,20 @@ func (r *ExamRepository) AddQuestion(ctx context.Context, question *Question) er
 	return err
 }
 
-func (r *ExamRepository) UpdateExamPublishStatus(ctx context.Context, exam_id int64, is_published bool) (*Exam, error) {
+func (r *ExamRepository) UpdateExamPublishStatus(ctx context.Context, examID int64, isPublished bool) (*Exam, error) {
 	query := `UPDATE exams SET is_published = $1 WHERE id = $2 RETURNING id, title, description, time_limit_seconds, opens_at, is_published, created_by, created_at, course_id`
 
-	var e Exam
-	err := r.pool.QueryRow(ctx, query, is_published, exam_id).Scan(
-		&e.ID,
-		&e.Title,
-		&e.Description,
-		&e.TimeLimitSeconds,
-		&e.OpensAt,
-		&e.IsPublished,
-		&e.CreatedBy,
-		&e.CreatedAt,
-		&e.CourseID,
+	var exam Exam
+	err := r.pool.QueryRow(ctx, query, isPublished, examID).Scan(
+		&exam.ID,
+		&exam.Title,
+		&exam.Description,
+		&exam.TimeLimitSeconds,
+		&exam.OpensAt,
+		&exam.IsPublished,
+		&exam.CreatedBy,
+		&exam.CreatedAt,
+		&exam.CourseID,
 	)
 
 	if err != nil {
@@ -99,7 +99,7 @@ func (r *ExamRepository) UpdateExamPublishStatus(ctx context.Context, exam_id in
 		return nil, fmt.Errorf("failed to update exam publish status: %w", err)
 	}
 
-	return &e, nil
+	return &exam, nil
 }
 
 func (r *ExamRepository) AddOption(ctx context.Context, option *Option) error {
@@ -128,9 +128,9 @@ func (r *ExamRepository) AddOption(ctx context.Context, option *Option) error {
 	return nil
 }
 
-func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int64) (*ExamAttempt, bool, error) {
+func (r *ExamRepository) StartExam(ctx context.Context, studentID, examID int64) (*ExamAttempt, bool, error) {
 	// 1. Validate exam state and student enrollment
-	check_query := `
+	checkQuery := `
 		SELECT 
 			e.is_published, 
 			e.opens_at, 
@@ -140,13 +140,13 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 		WHERE e.id = $1
 	`
 	var (
-		is_published       bool
-		opens_at           time.Time
-		is_enrolled        bool
-		time_limit_seconds int
+		isPublished      bool
+		opensAt          time.Time
+		isEnrolled       bool
+		timeLimitSeconds int
 	)
 
-	err := r.pool.QueryRow(ctx, check_query, exam_id, student_id).Scan(&is_published, &opens_at, &time_limit_seconds, &is_enrolled)
+	err := r.pool.QueryRow(ctx, checkQuery, examID, studentID).Scan(&isPublished, &opensAt, &timeLimitSeconds, &isEnrolled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, ErrExamNotFound
@@ -154,23 +154,23 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 		return nil, false, fmt.Errorf("failed to check exam eligibility: %w", err)
 	}
 
-	if !is_published {
+	if !isPublished {
 		return nil, false, ErrExamNotPublished
 	}
 
-	if time.Now().Before(opens_at) {
+	if time.Now().Before(opensAt) {
 		return nil, false, ErrExamNotOpenedYet
 	}
 
-	if !is_enrolled {
+	if !isEnrolled {
 		return nil, false, ErrNotEnrolled
 	}
 
 	// 2. Check the student already has an attempt for this exam
-	existing_query := `SELECT id, exam_id, student_id, started_at, submitted_at, expires_at, status, score FROM exam_attempts WHERE exam_id = $1 AND student_id = $2 ORDER BY id DESC LIMIT 1`
+	existingQuery := `SELECT id, exam_id, student_id, started_at, submitted_at, expires_at, status, score FROM exam_attempts WHERE exam_id = $1 AND student_id = $2 ORDER BY id DESC LIMIT 1`
 
 	var attempt ExamAttempt
-	err = r.pool.QueryRow(ctx, existing_query, exam_id, student_id).Scan(
+	err = r.pool.QueryRow(ctx, existingQuery, examID, studentID).Scan(
 		&attempt.ID,
 		&attempt.ExamID,
 		&attempt.StudentID,
@@ -189,12 +189,12 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 	}
 
 	// 3. Create new attempt
-	insert_query := `
+	insertQuery := `
 		INSERT INTO exam_attempts (exam_id, student_id, expires_at)
 		VALUES ($1, $2, now() + make_interval(secs => $3))
 		RETURNING id, exam_id, student_id, started_at, submitted_at, expires_at, status, score
 	`
-	err = r.pool.QueryRow(ctx, insert_query, exam_id, student_id, time_limit_seconds).Scan(
+	err = r.pool.QueryRow(ctx, insertQuery, examID, studentID, timeLimitSeconds).Scan(
 		&attempt.ID,
 		&attempt.ExamID,
 		&attempt.StudentID,
@@ -209,7 +209,7 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 		// Handle race condition if two identical POST requests hit simultaneously
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			err = r.pool.QueryRow(ctx, existing_query, exam_id, student_id).Scan(
+			err = r.pool.QueryRow(ctx, existingQuery, examID, studentID).Scan(
 				&attempt.ID,
 				&attempt.ExamID,
 				&attempt.StudentID,
@@ -230,9 +230,9 @@ func (r *ExamRepository) StartExam(ctx context.Context, student_id, exam_id int6
 	return &attempt, true, nil
 }
 
-func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id, question_id, selected_option_id int64) (*AttemptAnswer, error) {
+func (r *ExamRepository) SaveAnswer(ctx context.Context, studentID, attemptID, questionID, selectedOptionID int64) (*AttemptAnswer, error) {
 	// 1. Verify attempt ownership, status, expiration, AND that the question belongs to this exam
-	check_query := `
+	checkQuery := `
 		SELECT
 			ea.student_id,
 			ea.status,
@@ -250,7 +250,7 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 		questionBelongsToExam bool
 	)
 
-	err := r.pool.QueryRow(ctx, check_query, attempt_id, question_id).Scan(&ownerID, &status, &expiresAt, &questionBelongsToExam)
+	err := r.pool.QueryRow(ctx, checkQuery, attemptID, questionID).Scan(&ownerID, &status, &expiresAt, &questionBelongsToExam)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrAttemptNotFound
@@ -258,7 +258,7 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 		return nil, fmt.Errorf("failed to check attempt: %w", err)
 	}
 
-	if ownerID != student_id {
+	if ownerID != studentID {
 		return nil, ErrForbiddenAttempt
 	}
 
@@ -271,7 +271,7 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 	}
 
 	// 2. Upsert the answer
-	upsert_query := `
+	upsertQuery := `
 		INSERT INTO attempt_answers (attempt_id, question_id, selected_option_id, updated_at) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (attempt_id, question_id)
 		DO UPDATE SET selected_option_id = EXCLUDED.selected_option_id
@@ -279,7 +279,7 @@ func (r *ExamRepository) SaveAnswer(ctx context.Context, student_id, attempt_id,
 	`
 
 	var saved AttemptAnswer
-	err = r.pool.QueryRow(ctx, upsert_query, attempt_id, question_id, selected_option_id, time.Now()).Scan(
+	err = r.pool.QueryRow(ctx, upsertQuery, attemptID, questionID, selectedOptionID, time.Now()).Scan(
 		&saved.AttemptID,
 		&saved.QuestionID,
 		&saved.OptionID,

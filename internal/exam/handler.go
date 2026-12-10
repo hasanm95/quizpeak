@@ -68,14 +68,13 @@ func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	examId, err := strconv.Atoi(idStr)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+	examID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || examID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid exam id")
 		return
 	}
 
-	question, err := h.svc.AddQuestion(r.Context(), int64(examId), req.Title, req.Points, req.SortOrder)
+	question, err := h.svc.AddQuestion(r.Context(), examID, req.Title, req.Points, req.SortOrder)
 
 	if err != nil {
 		if errors.Is(err, ErrExamNotFound) {
@@ -90,10 +89,9 @@ func (h *ExamHandler) AddQuestion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	examId, err := strconv.Atoi(idStr)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+	examID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || examID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid exam id")
 		return
 	}
 
@@ -103,7 +101,7 @@ func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	updatedExam, err := h.svc.SetExamPublishStatus(r.Context(), int64(examId), *req.IsPublished)
+	updatedExam, err := h.svc.SetExamPublishStatus(r.Context(), examID, *req.IsPublished)
 	if err != nil {
 		if errors.Is(err, ErrExamNotFound) {
 			httpx.Error(w, http.StatusNotFound, err.Error())
@@ -117,10 +115,9 @@ func (h *ExamHandler) UpdateExamPublishStatus(w http.ResponseWriter, r *http.Req
 }
 
 func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	questionId, err := strconv.Atoi(idStr)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+	questionID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || questionID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid question id")
 		return
 	}
 
@@ -129,7 +126,7 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	option, err := h.svc.AddOption(r.Context(), int64(questionId), req.OptionText, *req.IsCorrect)
+	option, err := h.svc.AddOption(r.Context(), questionID, req.OptionText, *req.IsCorrect)
 	if err != nil {
 		if errors.Is(err, ErrQuestionNotFound) {
 			httpx.Error(w, http.StatusNotFound, err.Error())
@@ -143,19 +140,19 @@ func (h *ExamHandler) AddOption(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
-	student_id, ok := middleware.UserIDFromContext(r.Context())
+	studentID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	exam_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || exam_id <= 0 {
+	examID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || examID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid exam id")
 		return
 	}
 
-	attempt, created, err := h.svc.StartExam(r.Context(), student_id, exam_id)
+	attempt, created, err := h.svc.StartExam(r.Context(), studentID, examID)
 
 	if err != nil {
 		switch {
@@ -180,20 +177,20 @@ func (h *ExamHandler) StartExam(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
-	student_id, ok := middleware.UserIDFromContext(r.Context())
+	studentID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	attempt_id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || attempt_id <= 0 {
+	attemptID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || attemptID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid attempt id")
 		return
 	}
 
-	question_id, err := strconv.ParseInt(chi.URLParam(r, "questionId"), 10, 64)
-	if err != nil || question_id <= 0 {
+	questionID, err := strconv.ParseInt(chi.URLParam(r, "questionId"), 10, 64)
+	if err != nil || questionID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid question id")
 		return
 	}
@@ -204,7 +201,7 @@ func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saved_answer, err := h.svc.SaveAnswer(r.Context(), student_id, attempt_id, question_id, req.SelectedOptionID)
+	savedAnswer, err := h.svc.SaveAnswer(r.Context(), studentID, attemptID, questionID, req.SelectedOptionID)
 
 	if err != nil {
 		switch {
@@ -222,7 +219,7 @@ func (h *ExamHandler) SaveAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, saved_answer)
+	httpx.JSON(w, http.StatusCreated, savedAnswer)
 }
 
 func (h *ExamHandler) GetActiveAttempt(w http.ResponseWriter, r *http.Request) {

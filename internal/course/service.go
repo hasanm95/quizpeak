@@ -11,11 +11,11 @@ type CourseService struct {
 
 type CourseServiceInterface interface {
 	CreateCourse(ctx context.Context, title string) (*Course, error)
-	CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error)
-	CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int) (*Lesson, error)
-	GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error)
-	GetCourseWithProgress(ctx context.Context, course_id int64, student_id int64) (*CourseDetailResponse, error)
-	UpdateLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error)
+	CreateModule(ctx context.Context, courseID int64, title string, sortOrder int) (*Module, error)
+	CreateLesson(ctx context.Context, title string, length int, videoURL string, content string, moduleID int64, sortOrder int) (*Lesson, error)
+	GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error)
+	GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error)
+	UpdateLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error)
 }
 
 func NewCourseService(repo CourseRepositoryInterface) *CourseService {
@@ -36,9 +36,9 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string) (*Course
 	return course, err
 }
 
-func (s *CourseService) CreateModule(ctx context.Context, course_id int, title string, sort_order int) (*Module, error) {
+func (s *CourseService) CreateModule(ctx context.Context, courseID int64, title string, sortOrder int) (*Module, error) {
 	// Check if module exist
-	_, err := s.repo.GetCourseByID(ctx, course_id)
+	_, err := s.repo.GetCourseByID(ctx, courseID)
 	if err != nil {
 		return nil, err
 	}
@@ -47,8 +47,8 @@ func (s *CourseService) CreateModule(ctx context.Context, course_id int, title s
 
 	module := &Module{
 		Title:     title,
-		CourseID:  course_id,
-		SortOrder: sort_order,
+		CourseID:  courseID,
+		SortOrder: sortOrder,
 	}
 
 	err = s.repo.CreateModule(ctx, module)
@@ -56,9 +56,9 @@ func (s *CourseService) CreateModule(ctx context.Context, course_id int, title s
 	return module, err
 }
 
-func (s *CourseService) CreateLesson(ctx context.Context, title string, length int, video_url string, content string, module_Id int, sort_order int) (*Lesson, error) {
+func (s *CourseService) CreateLesson(ctx context.Context, title string, length int, videoURL string, content string, moduleID int64, sortOrder int) (*Lesson, error) {
 	// Check if module exist
-	_, err := s.repo.GetModuleByID(ctx, module_Id)
+	_, err := s.repo.GetModuleByID(ctx, moduleID)
 	if err != nil {
 		return nil, err
 	}
@@ -69,10 +69,10 @@ func (s *CourseService) CreateLesson(ctx context.Context, title string, length i
 	lesson := &Lesson{
 		Title:     title,
 		Length:    length,
-		VideoURL:  video_url,
+		VideoURL:  videoURL,
 		Content:   content,
-		ModuleID:  module_Id,
-		SortOrder: sort_order,
+		ModuleID:  moduleID,
+		SortOrder: sortOrder,
 	}
 
 	err = s.repo.CreateLesson(ctx, lesson)
@@ -80,14 +80,14 @@ func (s *CourseService) CreateLesson(ctx context.Context, title string, length i
 	return lesson, err
 }
 
-func (s *CourseService) GetEnrolledCourses(ctx context.Context, student_id int64) ([]Course, error) {
-	return s.repo.GetEnrolledCourses(ctx, student_id)
+func (s *CourseService) GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error) {
+	return s.repo.GetEnrolledCourses(ctx, studentID)
 }
 
-func (s *CourseService) GetCourseWithProgress(ctx context.Context, course_id, student_id int64) (*CourseDetailResponse, error) {
-	return s.repo.GetCourseWithProgress(ctx, course_id, student_id)
+func (s *CourseService) GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error) {
+	return s.repo.GetCourseWithProgress(ctx, courseID, studentID)
 }
 
-func (s *CourseService) UpdateLessonProgress(ctx context.Context, user_id, lesson_id int64, last_seen int, is_completed bool) (*LessonProgress, error) {
-	return s.repo.UpsertLessonProgress(ctx, user_id, lesson_id, last_seen, is_completed)
+func (s *CourseService) UpdateLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error) {
+	return s.repo.UpsertLessonProgress(ctx, userID, lessonID, lastSeen, isCompleted)
 }
