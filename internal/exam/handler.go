@@ -273,7 +273,7 @@ func (h *ExamHandler) SubmitAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, "OK")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *ExamHandler) GetAttemptResult(w http.ResponseWriter, r *http.Request) {
