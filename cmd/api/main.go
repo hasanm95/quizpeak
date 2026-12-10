@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/quizpeak/internal/auth"
@@ -33,6 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer pool.Close()
 
 	// Init toke auth
 	tokenAuth = jwtauth.New("HS256", []byte(cfg.SecretKey), nil)
@@ -58,7 +61,24 @@ func main() {
 		Exam:   examHandler,
 	}
 
-	r := router.NewRouter(h, tokenAuth)
+	srv := &http.Server{
+		Addr:    ":" + cfg.Port,
+		Handler: router.NewRouter(h, tokenAuth),
+	}
 
-	http.ListenAndServe(":"+cfg.Port, r)
+	go func() {
+		log.Printf("listening on :%s", cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("graceful shutdown failed: %v", err)
+	}
 }

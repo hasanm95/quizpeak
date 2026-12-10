@@ -46,7 +46,7 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 
 		// Student Routes
 		r.Group(func(r chi.Router) {
-			r.Use(custommiddleware.RequireRoles(("student")))
+			r.Use(custommiddleware.RequireRoles("student"))
 			r.Get("/courses", h.Course.GetEnrolledCourses)
 			r.Get("/courses/{id}", h.Course.GetCourseDetail)
 			r.Put("/lessons/{id}/progress", h.Course.UpdateLessonProgress)
@@ -59,7 +59,7 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 
 		// Teacher Routes
 		r.Group(func(r chi.Router) {
-			r.Use(custommiddleware.RequireRoles(("teacher")))
+			r.Use(custommiddleware.RequireRoles("teacher"))
 			r.Post("/courses", h.Course.CreateCourse)
 			r.Post("/courses/{id}/modules", h.Course.CreateModule)
 			r.Post("/modules/{id}/lessons", h.Course.CreateLesson)

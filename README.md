@@ -115,7 +115,7 @@ All endpoints except login need a valid token. The user id and role come from th
 | POST | `/login` | anyone | Returns a token with `user_id` and `role`. Passwords are stored as hashes. |
 
 ### Signup rules
-- The request has only `name`, `email`, and `password`. There is no `role` field.
+- The request has only `email` and `password`. There is no `name` or `role` field.
 - The server always sets `role = 'student'`.
 - Email is checked for format and saved in lowercase.
 - Password has a minimum length of 8 characters.

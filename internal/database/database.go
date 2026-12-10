@@ -19,7 +19,7 @@ func New(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 
 	if err = pool.Ping(pingCtx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("[Results store] database ping failed: %v", err)
+		return nil, fmt.Errorf("database ping failed: %v", err)
 	}
 
 	return pool, nil
