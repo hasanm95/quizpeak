@@ -269,7 +269,16 @@ func (h *ExamHandler) SubmitAttempt(w http.ResponseWriter, r *http.Request) {
 	_, err = h.svc.SubmitAttempt(r.Context(), studentID, attemptID)
 
 	if err != nil {
-		httpx.Error(w, http.StatusInternalServerError, err.Error())
+		switch {
+		case errors.Is(err, ErrAttemptNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbiddenAttempt):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrAttemptAlreadyClosed):
+			httpx.Error(w, http.StatusConflict, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to submit attempt")
+		}
 		return
 	}
 

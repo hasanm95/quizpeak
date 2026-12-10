@@ -8,11 +8,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type DBPool interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
+
 type ExamRepository struct {
-	pool *pgxpool.Pool
+	pool DBPool
 }
 
 type ExamRepositoryInterface interface {
@@ -29,7 +35,7 @@ type ExamRepositoryInterface interface {
 	GetExamResultsForTeacher(ctx context.Context, examID, teacherID int64) (*TeacherExamResultsResponse, error)
 }
 
-func NewExamRepository(pool *pgxpool.Pool) *ExamRepository {
+func NewExamRepository(pool DBPool) *ExamRepository {
 	return &ExamRepository{
 		pool: pool,
 	}
@@ -444,21 +450,29 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 		SELECT 
 			exam_id,
 			student_id,
+			started_at,
+			expires_at,
+			submitted_at,
 			status,
-			expires_at
+			score
 		FROM exam_attempts
 		WHERE id = $1
 		FOR UPDATE
 	`
 
-	var (
-		examID    int64
-		ownerID   int64
-		status    string
-		expiresAt time.Time
-	)
+	existing := ExamAttempt{
+		ID: attemptID,
+	}
 
-	err = tx.QueryRow(ctx, attemptQuery, attemptID).Scan(&examID, &ownerID, &status, &expiresAt)
+	err = tx.QueryRow(ctx, attemptQuery, attemptID).Scan(
+		&existing.ExamID,
+		&existing.StudentID,
+		&existing.StartedAt,
+		&existing.ExpiresAt,
+		&existing.SubmittedAt,
+		&existing.Status,
+		&existing.Score,
+	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrAttemptNotFound
@@ -466,11 +480,15 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 		return nil, fmt.Errorf("failed to check attempt: %w", err)
 	}
 
-	if ownerID != studentID {
+	if existing.StudentID != studentID {
 		return nil, ErrForbiddenAttempt
 	}
 
-	if status != "in_progress" {
+	if existing.Status == "submitted" {
+		return &existing, nil
+	}
+
+	if existing.Status != "in_progress" {
 		return nil, ErrAttemptAlreadyClosed
 	}
 
@@ -488,20 +506,26 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 	`
 
 	var score int
-	if err := tx.QueryRow(ctx, scoreQuery, attemptID, examID).Scan(&score); err != nil {
+	if err := tx.QueryRow(ctx, scoreQuery, attemptID, existing.ExamID).Scan(&score); err != nil {
 		return nil, fmt.Errorf("failed to calculate score: %w", err)
 	}
+
+	finalStatus := "submitted"
+	if time.Now().After(existing.ExpiresAt) {
+		finalStatus = "expired"
+	}
+
 
 	// 3. Mark attempt as submitted and save the score
 	submitQuery := `
 		UPDATE exam_attempts
-		SET submitted_at = now(), status = 'submitted', score = $1
-		WHERE id = $2
+		SET submitted_at = now(), status = $1, score = $2
+		WHERE id = $3
 		RETURNING id, exam_id, student_id, started_at, expires_at, submitted_at, status, score
 	`
 
 	var updated ExamAttempt
-	err = tx.QueryRow(ctx, submitQuery, score, attemptID).Scan(
+	err = tx.QueryRow(ctx, submitQuery, finalStatus, score, attemptID).Scan(
 		&updated.ID,
 		&updated.ExamID,
 		&updated.StudentID,
@@ -611,7 +635,7 @@ func (r *ExamRepository) GetAttemptResult(ctx context.Context, attemptID, studen
 			if ownerID != studentID {
 				return nil, ErrForbiddenAttempt
 			}
-			if status != "submitted" || submittedAt == nil || score == nil {
+			if (status != "submitted" && status != "expired") || submittedAt == nil || score == nil {
 				return nil, ErrAttemptNotSubmitted
 			}
 
