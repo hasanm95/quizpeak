@@ -1,1 +1,7 @@
 .env
+/tmp/
+/bin/
+*.out
+*.test
+*.exe
+.DS_Store
