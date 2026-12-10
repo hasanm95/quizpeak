@@ -13,7 +13,6 @@ import (
 	"github.com/hasanm95/quizpeak/internal/course"
 	"github.com/hasanm95/quizpeak/internal/database"
 	"github.com/hasanm95/quizpeak/internal/exam"
-	"github.com/hasanm95/quizpeak/internal/handler"
 	"github.com/hasanm95/quizpeak/internal/router"
 )
 
@@ -53,7 +52,7 @@ func main() {
 	examSvc := exam.NewExamService(examRepo)
 	examHandler := exam.NewExamHandler(examSvc)
 
-	h := &handler.Handlers{
+	h := &router.Handlers{
 		Auth:   authHandler,
 		Course: courseHandler,
 		Exam:   examHandler,

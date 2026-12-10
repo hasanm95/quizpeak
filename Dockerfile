@@ -9,4 +9,4 @@ COPY go.mod go.su[m] ./
 
 RUN go mod download
 
-CMD ["air", "--build.cmd", "go build -o tmp/main ./cmd", "--build.bin", "./tmp/main"]
+CMD ["air", "--build.cmd", "go build -o tmp/main ./cmd/api", "--build.bin", "./tmp/main"]
