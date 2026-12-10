@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # End-to-end smoke test for the quizpeak API.
-# Requires: the API running, the compose `db` container running (used for role
-# promotion and enrollment, since there are no endpoints for those yet), curl, jq.
+# Requires: the API running, the compose `db` container running (used only to
+# promote the teacher role, since there is no endpoint for that yet), curl, jq.
 # Usage: BASE_URL=http://localhost:8080 ./scripts/smoke.sh
 
 BASE_URL="${BASE_URL:-http://localhost:8080}"
@@ -124,9 +124,12 @@ correct_option_id="$(json '.id')"
 option_wrong="$(jq -nc --arg t "5" --argjson c false '{option_text:$t,is_correct:$c}')"
 expect 201 "$(call POST "/questions/$question_id/options" "$teacher_token" "$option_wrong")" "add wrong option"
 
-echo "== student takes exam (enroll via SQL: no enroll endpoint yet) =="
-psql_db -c "INSERT INTO course_enrollments (student_id, course_id) VALUES ($student_id, $course_id);"
+echo "== teacher enrolls the student =="
+enroll_payload="$(jq -nc --arg e "$student_email" '{email:$e}')"
+expect 201 "$(call POST "/courses/$course_id/enrollments" "$teacher_token" "$enroll_payload")" "enroll student"
+expect 403 "$(call POST "/courses/$course_id/enrollments" "$student_token" "$enroll_payload")" "student cannot enroll (teacher-only route)"
 
+echo "== student takes exam =="
 expect 201 "$(call POST "/exams/$exam_id/start" "$student_token")" "start exam"
 attempt_id="$(json '.id')"
 

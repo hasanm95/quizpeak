@@ -123,14 +123,14 @@ All endpoints except login need a valid token. The user id and role come from th
 - If the email already exists, return 409. Do not check first and then insert. Insert, and handle the unique key error. This is safe when two requests arrive at the same time.
 - After signup: TODO (return a token, or ask the user to log in).
 - `/signup` and `/login` have a small rate limit.
-- How a new student gets into a course: TODO (options: course code, teacher enrolls by email, or all courses open).
+- How a new student gets into a course: the teacher who owns the course enrolls them by email via `POST /courses/:id/enrollments`.
 
 ### Roles
 - Signup can only create students.
 - Teachers are made by hand. The person signs up as a normal user, then I run one SQL command to set their `role` to `'teacher'`. I only do this for people I trust.
 - There is no teacher signup and no admin endpoint in this project.
 - The role is stored in the login token. After a role change, the user must log in again to get a new token.
-- Teacher endpoints check `role = 'teacher'` from the token. They also check that the teacher owns the course in `course_instructors`.
+- Teacher endpoints check `role = 'teacher'` from the token. Enrollment additionally checks that the teacher created the course (`courses.created_by`).
 
 ### Student: courses and lessons
 | Method | Path | Returns |
@@ -153,6 +153,7 @@ All endpoints except login need a valid token. The user id and role come from th
 | Method | Path | Notes |
 |--------|------|-------|
 | POST | `/courses` | Creates a course |
+| POST | `/courses/:id/enrollments` | Enrolls a student by email. The teacher must own the course. |
 | POST | `/courses/:id/modules` | Adds a modules |
 | POST | `/modules/:id/lessons` | Adds a lesson |
 | POST | `/exams` | Creates an exam with a time limit and `opens_at` |

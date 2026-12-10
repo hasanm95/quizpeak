@@ -176,3 +176,37 @@ func (h *CourseHandler) UpdateLessonProgress(w http.ResponseWriter, r *http.Requ
 
 	httpx.JSON(w, http.StatusOK, progress.ToResponse())
 }
+
+func (h *CourseHandler) EnrollStudent(w http.ResponseWriter, r *http.Request) {
+	teacherID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || courseID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+
+	var req EnrollStudentRequest
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	enrollment, err := h.svc.EnrollStudent(r.Context(), teacherID, courseID, req.Email)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrCourseNotFound), errors.Is(err, ErrStudentNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrNotCourseOwner):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, "failed to enroll student")
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, enrollment.ToResponse())
+}

@@ -13,6 +13,7 @@ type CourseServiceInterface interface {
 	CreateCourse(ctx context.Context, title string, createdBy int64) (*Course, error)
 	CreateModule(ctx context.Context, courseID int64, title string, sortOrder int) (*Module, error)
 	CreateLesson(ctx context.Context, title string, length int, videoURL string, content string, moduleID int64, sortOrder int) (*Lesson, error)
+	EnrollStudent(ctx context.Context, teacherID, courseID int64, email string) (*Enrollment, error)
 	GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error)
 	GetCourseWithProgress(ctx context.Context, courseID, studentID int64) (*CourseDetailResponse, error)
 	UpdateLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error)
@@ -91,4 +92,9 @@ func (s *CourseService) GetCourseWithProgress(ctx context.Context, courseID, stu
 
 func (s *CourseService) UpdateLessonProgress(ctx context.Context, userID, lessonID int64, lastSeen int, isCompleted bool) (*LessonProgress, error) {
 	return s.repo.UpsertLessonProgress(ctx, userID, lessonID, lastSeen, isCompleted)
+}
+
+func (s *CourseService) EnrollStudent(ctx context.Context, teacherID, courseID int64, email string) (*Enrollment, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	return s.repo.EnrollStudent(ctx, teacherID, courseID, email)
 }

@@ -22,6 +22,10 @@ type UpdateLessonProgressRequest struct {
 	IsCompleted *bool `json:"is_completed" validate:"required"`
 }
 
+type EnrollStudentRequest struct {
+	Email string `json:"email" validate:"required,email"`
+}
+
 type CourseResponse struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
@@ -112,5 +116,17 @@ func (p *LessonProgress) ToResponse() LessonProgressResponse {
 		LessonID:    p.LessonID,
 		LastSeen:    p.LastSeen,
 		IsCompleted: p.IsCompleted,
+	}
+}
+
+type EnrollmentResponse struct {
+	StudentID int64 `json:"student_id"`
+	CourseID  int64 `json:"course_id"`
+}
+
+func (e *Enrollment) ToResponse() EnrollmentResponse {
+	return EnrollmentResponse{
+		StudentID: e.StudentID,
+		CourseID:  e.CourseID,
 	}
 }

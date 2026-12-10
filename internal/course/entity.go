@@ -37,3 +37,8 @@ type LessonProgress struct {
 	LastSeen    int
 	IsCompleted bool
 }
+
+type Enrollment struct {
+	StudentID int64
+	CourseID  int64
+}

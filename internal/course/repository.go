@@ -17,6 +17,7 @@ type CourseRepositoryInterface interface {
 	CreateCourse(ctx context.Context, course *Course) error
 	CreateModule(ctx context.Context, module *Module) error
 	CreateLesson(ctx context.Context, lesson *Lesson) error
+	EnrollStudent(ctx context.Context, teacherID, courseID int64, email string) (*Enrollment, error)
 	GetCourseByID(ctx context.Context, courseID int64) (*Course, error)
 	GetModuleByID(ctx context.Context, moduleID int64) (*Module, error)
 	GetEnrolledCourses(ctx context.Context, studentID int64) ([]Course, error)
@@ -31,10 +32,12 @@ func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository {
 }
 
 var (
-	ErrCourseNotFound = errors.New("course not found")
-	ErrModuleNotFound = errors.New("module not found")
-	ErrNotEnrolled    = errors.New("student is not enrolled in this course")
-	ErrLessonNotFound = errors.New("lesson not found")
+	ErrCourseNotFound  = errors.New("course not found")
+	ErrModuleNotFound  = errors.New("module not found")
+	ErrNotEnrolled     = errors.New("student is not enrolled in this course")
+	ErrLessonNotFound  = errors.New("lesson not found")
+	ErrStudentNotFound = errors.New("student not found")
+	ErrNotCourseOwner  = errors.New("only the teacher who owns this course can enroll students")
 )
 
 func (r *CourseRepository) CreateCourse(ctx context.Context, course *Course) error {
@@ -296,4 +299,37 @@ func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, userID, les
 	}
 
 	return &progress, nil
+}
+
+func (r *CourseRepository) EnrollStudent(ctx context.Context, teacherID, courseID int64, email string) (*Enrollment, error) {
+	// 1. Verify the course exists and the teacher owns it.
+	var ownerID *int64
+	err := r.pool.QueryRow(ctx, `SELECT created_by FROM courses WHERE id = $1`, courseID).Scan(&ownerID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrCourseNotFound
+		}
+		return nil, fmt.Errorf("failed to load course owner: %w", err)
+	}
+	if ownerID == nil || *ownerID != teacherID {
+		return nil, ErrNotCourseOwner
+	}
+
+	// 2. Resolve the student by email.
+	var studentID int64
+	err = r.pool.QueryRow(ctx, `SELECT id FROM users WHERE email = $1 AND role = 'student'`, email).Scan(&studentID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrStudentNotFound
+		}
+		return nil, fmt.Errorf("failed to find student: %w", err)
+	}
+
+	// 3. Enroll (idempotent).
+	_, err = r.pool.Exec(ctx, `INSERT INTO course_enrollments (student_id, course_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, studentID, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to enroll student: %w", err)
+	}
+
+	return &Enrollment{StudentID: studentID, CourseID: courseID}, nil
 }
