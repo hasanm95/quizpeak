@@ -1,4 +1,4 @@
-.PHONY: run build fmt vet test lint migrate up down
+.PHONY: run build fmt vet test lint smoke migrate up down
 
 run:
 	go run ./cmd/api
@@ -14,6 +14,9 @@ vet:
 
 test:
 	go test ./...
+
+smoke:
+	./scripts/smoke.sh
 
 lint:
 	golangci-lint run
