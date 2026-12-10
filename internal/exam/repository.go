@@ -745,6 +745,7 @@ func (r *ExamRepository) GetExamResultsForTeacher(ctx context.Context, examID, t
 	metaQuery := `
 		SELECT 
 			e.title,
+			c.created_by,
 			COALESCE((SELECT SUM(q.points) FROM questions q WHERE q.exam_id = e.id), 0) AS total_points
 		FROM exams e
 		INNER JOIN courses c ON c.id = e.course_id
@@ -774,7 +775,7 @@ func (r *ExamRepository) GetExamResultsForTeacher(ctx context.Context, examID, t
 		SELECT 
 			ea.id,
 			u.id,
-			u.name,
+			COALESCE(u.name, '') AS name,
 			u.email,
 			ea.started_at,
 			ea.submitted_at,

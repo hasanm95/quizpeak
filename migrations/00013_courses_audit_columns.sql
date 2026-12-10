@@ -1,6 +1,6 @@
 -- +goose Up
 ALTER TABLE courses
-    ADD COLUMN created_by BIGINT REFERENCES users (id) ON DELETE SET NULL,
+    ADD COLUMN created_by BIGINT NOT NULL REFERENCES users (id),
     ADD COLUMN created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 

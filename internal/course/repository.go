@@ -303,7 +303,7 @@ func (r *CourseRepository) UpsertLessonProgress(ctx context.Context, userID, les
 
 func (r *CourseRepository) EnrollStudent(ctx context.Context, teacherID, courseID int64, email string) (*Enrollment, error) {
 	// 1. Verify the course exists and the teacher owns it.
-	var ownerID *int64
+	var ownerID int64
 	err := r.pool.QueryRow(ctx, `SELECT created_by FROM courses WHERE id = $1`, courseID).Scan(&ownerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -311,7 +311,7 @@ func (r *CourseRepository) EnrollStudent(ctx context.Context, teacherID, courseI
 		}
 		return nil, fmt.Errorf("failed to load course owner: %w", err)
 	}
-	if ownerID == nil || *ownerID != teacherID {
+	if ownerID != teacherID {
 		return nil, ErrNotCourseOwner
 	}
 

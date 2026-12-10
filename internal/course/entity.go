@@ -5,7 +5,7 @@ import "time"
 type Course struct {
 	ID        int64
 	Title     string
-	CreatedBy *int64
+	CreatedBy int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

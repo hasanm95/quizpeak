@@ -146,4 +146,8 @@ score="$(json '.score')"
 [[ "$score" == "5" ]] || { echo "FAIL  expected score 5, got $score" >&2; exit 1; }
 echo "ok    score = $score"
 
+echo "== teacher views results =="
+expect 200 "$(call GET "/exams/$exam_id/results" "$teacher_token")" "teacher views exam results"
+expect 403 "$(call GET "/exams/$exam_id/results" "$student_token")" "student cannot view results (teacher-only)"
+
 echo "ALL SMOKE CHECKS PASSED"

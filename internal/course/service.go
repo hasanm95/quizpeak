@@ -30,7 +30,7 @@ func (s *CourseService) CreateCourse(ctx context.Context, title string, createdB
 
 	course := &Course{
 		Title:     title,
-		CreatedBy: &createdBy,
+		CreatedBy: createdBy,
 	}
 
 	err := s.repo.CreateCourse(ctx, course)
