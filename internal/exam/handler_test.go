@@ -68,7 +68,7 @@ func TestSubmitAttemptHandler_StatusCodes(t *testing.T) {
 						return nil, tc.serviceErr
 					}
 					return &ExamAttempt{
-						ID: attemptID, 
+						ID:     attemptID,
 						Status: "submitted",
 					}, nil
 				},
@@ -92,7 +92,48 @@ func TestSubmitAttemptHandler_StatusCodes(t *testing.T) {
 			if rec.Code != tc.expectedStatus {
 				t.Errorf("expected status %d, got %d (body: %s)", tc.expectedStatus, rec.Code, rec.Body.String())
 			}
-
+			if tc.expectedStatus == http.StatusNoContent && rec.Body.Len() != 0 {
+				t.Errorf("expected empty body for 204, got %q", rec.Body.String())
+			}
 		})
+	}
+}
+
+func TestSubmitAttemptHandler_UnauthorizedWithoutToken(t *testing.T) {
+	h := NewExamHandler(&mockExamService{
+		submitFn: func(context.Context, int64, int64) (*ExamAttempt, error) {
+			t.Fatal("service should not be called without authentication")
+			return nil, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/attempts/100/submit", nil)
+	rec := httptest.NewRecorder()
+	h.SubmitAttempt(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("expected status 401, got %d", rec.Code)
+	}
+}
+
+func TestSubmitAttemptHandler_InvalidAttemptID(t *testing.T) {
+	h := NewExamHandler(&mockExamService{
+		submitFn: func(context.Context, int64, int64) (*ExamAttempt, error) {
+			t.Fatal("service should not be called for invalid id")
+			return nil, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/attempts/not-a-number/submit", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", "not-a-number")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	req = req.WithContext(withAuthUser(req.Context(), 42))
+
+	rec := httptest.NewRecorder()
+	h.SubmitAttempt(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected status 400, got %d", rec.Code)
 	}
 }

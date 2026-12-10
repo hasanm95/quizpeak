@@ -48,9 +48,7 @@ var (
 	ErrExamNotPublished     = errors.New("exam is not published")
 	ErrExamNotOpenedYet     = errors.New("exam has not opened yet")
 	ErrNotEnrolled          = errors.New("student is not enrolled in this course")
-	ErrExamAlreadySubmit    = errors.New("exam attempt has already been submitted")
 	ErrAttemptNotFound      = errors.New("attempt not found")
-	ErrExamIsExpired        = errors.New("exam is expired")
 	ErrForbiddenAttempt     = errors.New("attempt does not belong to this student")
 	ErrAttemptAlreadyClosed = errors.New("attempt is already submitted or expired")
 	ErrInvalidQuestionOrOpt = errors.New("invalid question or option does not belong to this question")
@@ -484,7 +482,7 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 		return nil, ErrForbiddenAttempt
 	}
 
-	if existing.Status == "submitted" {
+	if existing.Status == "submitted" || existing.Status == "expired" {
 		return &existing, nil
 	}
 
@@ -514,7 +512,6 @@ func (r *ExamRepository) SubmitAttempt(ctx context.Context, studentID, attemptID
 	if time.Now().After(existing.ExpiresAt) {
 		finalStatus = "expired"
 	}
-
 
 	// 3. Mark attempt as submitted and save the score
 	submitQuery := `
