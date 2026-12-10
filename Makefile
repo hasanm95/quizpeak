@@ -1,4 +1,8 @@
-.PHONY: run build fmt vet test lint smoke migrate up down
+.PHONY: run build fmt vet test lint smoke seed-load loadtest migrate up down
+
+VUS ?= 100
+START_JITTER ?= 5
+BASE_URL ?= http://localhost:8080
 
 run:
 	go run ./cmd/api
@@ -17,6 +21,12 @@ test:
 
 smoke:
 	./scripts/smoke.sh
+
+seed-load:
+	go run ./cmd/seed
+
+loadtest: seed-load
+	k6 run -e BASE_URL=$(BASE_URL) -e VUS=$(VUS) -e START_JITTER=$(START_JITTER) loadtest/scenario.js
 
 lint:
 	golangci-lint run
